@@ -95,7 +95,7 @@
           <iteratorExpression xmi:type="expression:Expression" xmi:id="_yVPmh6ZBEfGXZucFURQGfA" name="multiInstanceIterator" content="multiInstanceIterator" type="MULTIINSTANCE_ITERATOR_TYPE" returnType="java.lang.Object" returnTypeFixed="true"/>
           <completionCondition xmi:type="expression:Expression" xmi:id="_yVPmhqZBEfGXZucFURQGfA" name="" content="" returnType="java.lang.Boolean" returnTypeFixed="true"/>
         </elements>
-        <elements xmi:type="process:XORGateway" xmi:id="_vO4q0KZHEfGXZucFURQGfA" name="Decision que toma el coordinador" outgoing="_FnCYkKZIEfGXZucFURQGfA _yErssK1tEfGXZucFURQGfA" incoming="_wHHTUKZHEfGXZucFURQGfA">
+        <elements xmi:type="process:XORGateway" xmi:id="_vO4q0KZHEfGXZucFURQGfA" name="Decision que toma el coordinador." outgoing="_FnCYkKZIEfGXZucFURQGfA _yErssK1tEfGXZucFURQGfA" incoming="_wHHTUKZHEfGXZucFURQGfA">
           <dynamicLabel xmi:type="expression:Expression" xmi:id="_vO5R4aZHEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <dynamicDescription xmi:type="expression:Expression" xmi:id="_vO5R4KZHEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <stepSummary xmi:type="expression:Expression" xmi:id="_vO5R4qZHEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
