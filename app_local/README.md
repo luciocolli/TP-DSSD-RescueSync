@@ -143,5 +143,3 @@ app_local/
 - **Tests**: pytest, una carpeta `tests/` por app con archivos `test_models.py`, `test_views.py`, `test_api.py`.
 - **Settings**: 100% por env vars (`django-environ`); nunca secretos en repo.
 - **No** agregamos dependencias nuevas sin justificar; stdlib + DRF + httpx + Django alcanza para Entrega 2.
-
-Ver `AGENTS.md` (raiz del repo) para reglas completas orientadas a agentes.
