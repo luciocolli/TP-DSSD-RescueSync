@@ -1,0 +1,114 @@
+"""Emergency + Lot models.
+
+Severity and disaster_type mirror the Bonita process variables.
+"""
+
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+from django.urls import reverse
+
+
+class Severity(models.TextChoices):
+    LOW = "low", "Baja"
+    MEDIUM = "medium", "Media"
+    HIGH = "high", "Alta"
+    CRITICAL = "critical", "Critica"
+
+
+class DisasterType(models.TextChoices):
+    FLOOD = "inundacion", "Inundacion"
+    FIRE = "incendio", "Incendio"
+    EARTHQUAKE = "terremoto", "Terremoto"
+    OTHER = "otro", "Otro"
+
+
+class EmergencyStatus(models.TextChoices):
+    REGISTERED = "registered", "Registrada"
+    LOTS_PUBLISHED = "lots_published", "Lotes publicados"
+    AWAITING_VALIDATION = "awaiting_validation", "Esperando validacion"
+    AWAITING_DECISION = "awaiting_decision", "Esperando decision del coordinador"
+    ADJUDICATED = "adjudicated", "Adjudicada"
+    EXECUTING = "executing", "En ejecucion"
+    CLOSED = "closed", "Cerrada"
+
+
+class Emergency(models.Model):
+    municipality = models.ForeignKey(
+        "accounts.Municipality",
+        on_delete=models.PROTECT,
+        related_name="emergencies",
+    )
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="registered_emergencies",
+        limit_choices_to={"role": "operador_municipal"},
+    )
+    disaster_type = models.CharField(max_length=32, choices=DisasterType.choices)
+    severity = models.CharField(max_length=16, choices=Severity.choices)
+    zone = models.CharField(max_length=200, help_text="Zona/barrio afectado")
+    description = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=32,
+        choices=EmergencyStatus.choices,
+        default=EmergencyStatus.REGISTERED,
+    )
+    convocatoria_window_minutes = models.PositiveIntegerField(
+        default=60,
+        help_text="Ventana temporal para que las ONGs carguen ofertas (Bonita Timer).",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Emergencia"
+        verbose_name_plural = "Emergencias"
+
+    def __str__(self) -> str:
+        return f"[{self.get_severity_display()}] {self.zone} - {self.municipality.name}"
+
+    def get_absolute_url(self) -> str:
+        return reverse("emergencies:detail", kwargs={"pk": self.pk})
+
+
+class Lot(models.Model):
+    """Lote de Necesidades: paquete que el coordinador desglosa de una emergencia."""
+
+    RESOURCE_CHOICES = [
+        ("medicos", "Medicos / Paramédicos"),
+        ("enfermeros", "Enfermeros"),
+        ("alimentos", "Raciones de alimento"),
+        ("agua", "Agua potable (litros)"),
+        ("medicamentos", "Medicamentos"),
+        ("mantas", "Mantas / abrigo"),
+        ("vehiculos", "Vehiculos"),
+        ("combustible", "Combustible (litros)"),
+        ("otros", "Otros"),
+    ]
+    emergency = models.ForeignKey(Emergency, on_delete=models.CASCADE, related_name="lots")
+    resource_type = models.CharField(max_length=32, choices=RESOURCE_CHOICES)
+    quantity_required = models.PositiveIntegerField()
+    notes = models.CharField(max_length=200, blank=True)
+    is_support = models.BooleanField(
+        default=False,
+        help_text="Lote secundario (de apoyo) — se cubre si hay capacidad.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["emergency", "resource_type"]
+        verbose_name = "Lote"
+        verbose_name_plural = "Lotes"
+
+    def __str__(self) -> str:
+        return f"{self.get_resource_type_display()} x{self.quantity_required} ({self.emergency})"
+
+    @property
+    def quantity_covered(self) -> int:
+        return sum(
+            o.quantity_committed
+            for o in self.offers.filter(status__in=["validated", "adjudicated"])
+        )

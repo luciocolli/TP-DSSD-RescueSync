@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Oferta #{{ offer.id }}{% endblock %}
+{% block content %}
+<div class="bg-white rounded shadow p-6 mb-4">
+  <div class="flex justify-between items-start">
+    <div>
+      <h1 class="text-xl font-semibold">
+        Oferta #{{ offer.id }}
+        <span class="text-sm text-slate-500">v{{ offer.version }}</span>
+      </h1>
+      <p class="text-sm text-slate-600">
+        {{ offer.lot.get_resource_type_display }} x{{ offer.quantity_committed }}
+        - <a href="{% url 'emergencies:detail' offer.lot.emergency_id %}" class="underline">{{ offer.lot.emergency.zone }}</a>
+      </p>
+    </div>
+    <span class="text-xs px-2 py-1 bg-slate-200 rounded">{{ offer.get_status_display }}</span>
+  </div>
+  {% if offer.notes %}<p class="mt-3 text-sm bg-slate-50 p-3 rounded">{{ offer.notes }}</p>{% endif %}
+
+  {% if editable and is_representante_ong %}
+    <a href="{% url 'offers:edit' offer.pk %}" class="inline-block mt-3 bg-slate-800 text-white text-sm px-3 py-1.5 rounded">Editar</a>
+  {% endif %}
+</div>
+
+<div class="bg-white rounded shadow p-4">
+  <h2 class="font-semibold mb-2">Historial de versiones</h2>
+  <table class="w-full text-sm">
+    <thead class="text-left text-slate-500">
+      <tr><th>v</th><th>Fecha</th><th>Cantidad</th><th>Estado</th><th>Autor</th></tr>
+    </thead>
+    <tbody class="divide-y">
+      {% for v in versions %}
+        <tr>
+          <td class="py-2">{{ v.version_number }}</td>
+          <td>{{ v.created_at|date:"d/m/Y H:i" }}</td>
+          <td>{{ v.snapshot.quantity_committed }}</td>
+          <td>{{ v.snapshot.status }}</td>
+          <td>{{ v.changed_by.username }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="py-2 text-slate-500">Sin versiones registradas.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

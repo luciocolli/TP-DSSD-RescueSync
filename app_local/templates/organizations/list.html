@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}ONGs{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">ONGs habilitadas</h1>
+<div class="bg-white rounded shadow divide-y">
+  {% for o in ongs %}
+    <a href="{% url 'organizations:detail' o.pk %}" class="block p-4 hover:bg-slate-50">
+      <div class="font-semibold">{{ o.name }}</div>
+      <div class="text-sm text-slate-600">CUIT {{ o.tax_id|default:"-" }} - {{ o.contact_email|default:"-" }}</div>
+    </a>
+  {% empty %}
+    <p class="p-6 text-slate-500">Sin ONGs registradas.</p>
+  {% endfor %}
+</div>
+{% endblock %}

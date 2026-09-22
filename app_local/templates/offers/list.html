@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Ofertas{% endblock %}
+{% block content %}
+<div class="flex justify-between items-center mb-4">
+  <h1 class="text-2xl font-semibold">Ofertas</h1>
+  {% if is_representante_ong %}
+    <a href="{% url 'offers:create' %}" class="bg-slate-800 text-white px-3 py-1.5 rounded text-sm">+ Nueva</a>
+  {% endif %}
+</div>
+<div class="bg-white rounded shadow divide-y">
+  {% for o in offers %}
+    <a href="{% url 'offers:detail' o.pk %}" class="block p-4 hover:bg-slate-50">
+      <div class="flex justify-between">
+        <div>
+          <div class="font-semibold">
+            {{ o.ong.name|default:o.consortium.name }}
+            <span class="text-xs text-slate-500">v{{ o.version }}</span>
+          </div>
+          <div class="text-sm text-slate-600">
+            {{ o.lot.get_resource_type_display }} x{{ o.quantity_committed }}
+            - {{ o.lot.emergency.zone }}
+          </div>
+        </div>
+        <span class="text-xs px-2 py-1 bg-slate-200 rounded h-fit">{{ o.get_status_display }}</span>
+      </div>
+    </a>
+  {% empty %}
+    <p class="p-6 text-slate-500">Sin ofertas.</p>
+  {% endfor %}
+</div>
+{% endblock %}

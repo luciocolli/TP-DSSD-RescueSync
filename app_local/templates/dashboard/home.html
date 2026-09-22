@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Dashboard auditor</h1>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+  <div class="bg-white rounded shadow p-4">
+    <div class="text-sm text-slate-500">Emergencias</div>
+    <div class="text-3xl font-bold">{{ total_emergencies }}</div>
+  </div>
+  <div class="bg-white rounded shadow p-4">
+    <div class="text-sm text-slate-500">Lotes</div>
+    <div class="text-3xl font-bold">{{ total_lots }}</div>
+  </div>
+  <div class="bg-white rounded shadow p-4">
+    <div class="text-sm text-slate-500">Ofertas</div>
+    <div class="text-3xl font-bold">{{ total_offers }}</div>
+  </div>
+  <div class="bg-white rounded shadow p-4">
+    <div class="text-sm text-slate-500">ONGs activas</div>
+    <div class="text-3xl font-bold">{{ total_ongs }}</div>
+  </div>
+</div>
+
+<div class="grid md:grid-cols-2 gap-4">
+  <div class="bg-white rounded shadow p-4">
+    <h2 class="font-semibold mb-2">Emergencias por estado</h2>
+    <ul class="text-sm divide-y">
+      {% for row in emergencies_by_status %}
+        <li class="py-1 flex justify-between"><span>{{ row.status }}</span><span>{{ row.n }}</span></li>
+      {% empty %}<li class="py-1 text-slate-500">Sin datos.</li>{% endfor %}
+    </ul>
+  </div>
+  <div class="bg-white rounded shadow p-4">
+    <h2 class="font-semibold mb-2">Ofertas por estado</h2>
+    <ul class="text-sm divide-y">
+      {% for row in offers_by_status %}
+        <li class="py-1 flex justify-between"><span>{{ row.status }}</span><span>{{ row.n }}</span></li>
+      {% empty %}<li class="py-1 text-slate-500">Sin datos.</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+
+<div class="bg-white rounded shadow p-4 mt-4">
+  <h2 class="font-semibold mb-2">Trabajo en red</h2>
+  <p class="text-sm">
+    {{ consortium_offers }} ofertas via consorcio ({{ consortium_pct }}% del total).
+  </p>
+</div>
+{% endblock %}

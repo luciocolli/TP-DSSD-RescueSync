@@ -1,0 +1,35 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}RescueSync{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.3"></script>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  {% if user.is_authenticated %}
+    {% include "_navbar.html" %}
+  {% endif %}
+
+  <main class="flex-1 container mx-auto px-4 py-6">
+    {% if messages %}
+      <div class="mb-4 space-y-2">
+        {% for m in messages %}
+          <div class="rounded px-3 py-2
+            {% if m.tags == 'success' %}bg-green-100 text-green-900
+            {% elif m.tags == 'warning' %}bg-yellow-100 text-yellow-900
+            {% elif m.tags == 'error' %}bg-red-100 text-red-900
+            {% else %}bg-blue-100 text-blue-900{% endif %}">{{ m }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="border-t border-slate-200 text-xs text-slate-500 py-3 text-center">
+    RescueSync - DSSD 2026 - Grupo 17
+  </footer>
+</body>
+</html>
