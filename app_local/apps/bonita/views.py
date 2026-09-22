@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.shortcuts import get_object_or_404, render
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -24,6 +25,32 @@ class OffersByEmergencyView(APIView):
     authentication_classes = []
     permission_classes = []
 
+    @extend_schema(
+        tags=["bonita"],
+        summary="Payload consolidado de ofertas para una emergencia",
+        description=(
+            "Bonita invoca este endpoint cuando expira el timer del proceso. "
+            "Devuelve todas las ofertas (de cualquier ONG/consorcio) "
+            "asociadas a los lotes de la emergencia."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="X-Internal-Token",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.HEADER,
+                required=True,
+                description="Token compartido con Bonita (settings.BONITA_API_TOKEN).",
+            ),
+            OpenApiParameter(
+                name="emergency_id",
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.PATH,
+                required=True,
+                description="ID de la emergencia.",
+            ),
+        ],
+        responses={200: dict, 403: dict, 404: dict},
+    )
     def get(self, request, emergency_id: int):
         token = request.headers.get("X-Internal-Token", "")
         if token != settings.BONITA_API_TOKEN:

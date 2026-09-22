@@ -1,6 +1,12 @@
 """API-only URLs (DRF) — consumed by Bonita and by the SPA later."""
 
+from django.conf import settings
 from django.urls import include, path
+from drf_spectacular.views import (
+    SpectacularAPIView,
+    SpectacularRedocView,
+    SpectacularSwaggerView,
+)
 from rest_framework.authtoken.views import obtain_auth_token
 from rest_framework.routers import DefaultRouter
 
@@ -24,3 +30,18 @@ urlpatterns = [
     ),
     path("", include(router.urls)),
 ]
+
+if settings.DEBUG:
+    urlpatterns += [
+        path("schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "docs/",
+            SpectacularSwaggerView.as_view(url_name="api:schema"),
+            name="swagger-ui",
+        ),
+        path(
+            "redoc/",
+            SpectacularRedocView.as_view(url_name="api:schema"),
+            name="redoc",
+        ),
+    ]

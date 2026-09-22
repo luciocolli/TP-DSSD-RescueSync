@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "rest_framework.authtoken",
+    "drf_spectacular",
     "apps.accounts",
     "apps.emergencies",
     "apps.organizations",
@@ -109,6 +110,36 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "RescueSync API",
+    "DESCRIPTION": (
+        "API REST local del sistema RescueSync. "
+        "Consumida por el proceso Bonita (callback cuando expira el timer) "
+        "y por futuros clientes SPA."
+    ),
+    "VERSION": "0.1.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "TAGS": [
+        {"name": "emergencies", "description": "Emergencias y sus lotes de recursos."},
+        {"name": "offers", "description": "Ofertas de ONGs sobre lotes."},
+        {"name": "bonita", "description": "Callback consumido por el proceso Bonita BPM."},
+        {"name": "auth", "description": "Autenticacion."},
+    ],
+    "SECURITY": [{"tokenAuth": []}],
+    "APPEND_COMPONENTS": {
+        "securitySchemes": {
+            "tokenAuth": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "Authorization",
+                "description": "Token DRF. Formato: 'Token <token>'.",
+            }
+        }
+    },
 }
 
 # Bonita BPM integration
