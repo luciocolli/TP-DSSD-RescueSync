@@ -20,16 +20,26 @@ uv sync
 # 3) Copiar env y editar secretos
 cp .env.example .env
 
-# 4) Migrar y crear superusuario
+# 4) Migrar
 uv run python manage.py migrate
-uv run python manage.py createsuperuser
 
-# 5) Cargar grupos RBAC + datos demo (ONGs, municipio, etc.)
+# 5) Cargar grupos RBAC + datos demo (municipio, etc.)
 uv run python manage.py seed_demo
 
-# 6) Correr server
+# 6) Crear usuario administrador (NO se crea ninguno automaticamente)
+uv run python manage.py createsuperuser
+
+# 7) (Opcional) crear usuarios para los 4 roles via /admin/ y asignarles
+#    el grupo correspondiente (Operador Municipal, Coordinador Regional,
+#    Representante ONG, Auditor)
+
+# 8) Correr server
 uv run python manage.py runserver
 ```
+
+Login en: <http://localhost:8000/accounts/login/>
+
+> `seed_demo` solo crea los grupos RBAC y un municipio demo. **No crea usuarios**: tenes que correr `createsuperuser` (o crearlos desde `/admin/`) antes de poder iniciar sesion.
 
 Atajos con `make`:
 

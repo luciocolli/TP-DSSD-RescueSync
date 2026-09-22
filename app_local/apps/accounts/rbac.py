@@ -34,4 +34,6 @@ def ensure_rbac_groups() -> list[Group]:
 
 
 def user_has_role(user, role: str) -> bool:
+    if user and user.is_authenticated and getattr(user, "is_superuser", False):
+        return True
     return bool(user and user.is_authenticated and getattr(user, "role", None) == role)
