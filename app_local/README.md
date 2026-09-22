@@ -12,47 +12,76 @@ El orquestador BPM (timer events, compuertas, caminos alternativos) vive en Boni
 
 ```bash
 # 1) Levantar PostgreSQL
-docker compose up -d db
+make up
 
-# 2) Instalar deps (uv)
-uv sync
+# 2) Instalar deps
+make install
 
 # 3) Copiar env y editar secretos
 cp .env.example .env
 
 # 4) Migrar
-uv run python manage.py migrate
+make migrate
 
-# 5) Cargar grupos RBAC + datos demo (municipio, etc.)
-uv run python manage.py seed_demo
+# 5) Cargar dataset demo completo (RBAC + municipios + ONGs + usuarios + emergencias + lotes + ofertas + ProcessInstances)
+make seed
 
-# 6) Crear usuario administrador (NO se crea ninguno automaticamente)
-uv run python manage.py createsuperuser
-
-# 7) (Opcional) crear usuarios para los 4 roles via /admin/ y asignarles
-#    el grupo correspondiente (Operador Municipal, Coordinador Regional,
-#    Representante ONG, Auditor)
-
-# 8) Correr server
-uv run python manage.py runserver
+# 6) Correr server
+make run
 ```
 
 Login en: <http://localhost:8000/accounts/login/>
 
-> `seed_demo` solo crea los grupos RBAC y un municipio demo. **No crea usuarios**: tenes que correr `createsuperuser` (o crearlos desde `/admin/`) antes de poder iniciar sesion.
+---
 
-Atajos con `make`:
+## Demo seed y usuarios de prueba
 
-```bash
-make up        # docker compose up -d db
-make install   # uv sync
-make migrate   # makemigrations + migrate
-make seed      # datos demo
-make run       # runserver
-make test      # pytest
-make lint      # ruff check + format
-make shell     # manage.py shell
-```
+`make seed` corre `python manage.py seed_demo`, que genera en una sola transaccion:
+
+- 3 municipios de Buenos Aires (La Plata, Quilmes, Pergamino)
+- 4 ONGs (Cruz Roja, Caritas, Medicos Sin Fronteras, Bomberos Voluntarios La Plata) con certificaciones e inventario
+- 2 consorcios de ONGs con miembros y reparto de porcentajes
+- 5 emergencias (una por cada status del flujo: registrada, lotes publicados, esperando validacion, adjudicada, cerrada) con 10 lotes entre todas
+- 11 ofertas distribuidas en todos los estados (draft, submitted, validated, rejected, adjudicated, withdrawn), con mezcla de ofertas individuales y de consorcio
+- 4 `OfferVersion` (2 ofertas con v1 + v2 para demostrar trazabilidad)
+- 5 `ProcessInstance` (vía `start_emergency_process`, que es best-effort — ver nota sobre Bonita mas abajo)
+
+El comando es **idempotente**: correrlo dos veces no duplica nada. `make seed-reset` borra solo los registros del seed (los datos cargados manualmente via `/admin/` no se tocan) y los regenera.
+
+### Credenciales demo
+
+Todos los usuarios demo comparten la password **`rescuesync1234`**.
+
+| Usuario | Rol | Alcance | Que ve |
+|---|---|---|---|
+| `admin` | superuser | acceso total | todo, incluyendo `/admin/` |
+| `op_laplata` | Operador Municipal | Municipalidad de La Plata | 2 emergencias registradas por el |
+| `op_quilmes` | Operador Municipal | Municipalidad de Quilmes | 2 emergencias registradas por el |
+| `op_pergam` | Operador Municipal | Municipalidad de Pergamino | 1 emergencia registrada por el |
+| `coord_nacional` | Centro Coordinador Regional | todo el pais | todas las emergencias, lotes y ofertas; dashboard de supervision |
+| `rep_cruz_roja` | Representante de ONG | Cruz Roja Argentina | 4 ofertas propias + 1 via consorcio; inventario y certificaciones de la ONG |
+| `rep_caritas` | Representante de ONG | Caritas Argentina | 1 oferta propia adjudicada en E4 |
+| `rep_msf` | Representante de ONG | Medicos Sin Fronteras | 3 ofertas propias (submitted, validated, adjudicated) |
+| `rep_bomberos` | Representante de ONG | Bomberos Voluntarios La Plata | 2 ofertas via Consorcio Delta (consorcio donde son lead) |
+| `auditor` | Auditor / Directivo | todo el pais | dashboard read-only con KPIs y breakdowns |
+
+### Flujo recomendado para probar la app
+
+1. Login como `op_laplata` -> crear una emergencia nueva desde `/emergencies/new/`. Veras que las emergencias existentes filtran por su municipio.
+2. Login como `coord_nacional` -> entrar a esa emergencia, desglosar lotes, publicarlos.
+3. Login como `rep_cruz_roja` -> cargar una oferta para uno de los lotes dentro de la ventana de convocatoria.
+4. Login como `coord_nacional` de nuevo -> validar la oferta y luego adjudicarla.
+5. Login como `auditor` -> ver el dashboard con los KPIs actualizados (totales por status, % de ofertas via consorcio, etc.).
+
+### Nota sobre Bonita
+
+`make seed` llama a `apps.bonita.services.start_emergency_process()` por cada emergencia, que intenta arrancar el caso BPM en Bonita via HTTP. Si Bonita **no esta corriendo** localmente (caso normal en dev), el comando no falla: las 5 `ProcessInstance` se guardan igual con `status="error"` y `last_error` poblado, que es exactamente lo que muestra la vista `bonita:case_list` en condiciones reales de desarrollo.
+
+Para que las `ProcessInstance` queden con `status="started"` hay que:
+
+1. Levantar Bonita (no incluido en este repo — ver documentacion del modulo `app/`).
+2. Configurar `BONITA_URL`, `BONITA_USERNAME`, `BONITA_PASSWORD` y `BONITA_PROCESS_ID` en `.env`.
+3. Correr `make seed-reset` para regenerar el dataset.
 
 ---
 

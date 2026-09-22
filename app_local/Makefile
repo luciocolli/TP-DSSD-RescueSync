@@ -1,4 +1,4 @@
-.PHONY: up down install migrate seed run test lint shell check
+.PHONY: up down install migrate seed seed-reset run test lint shell check
 
 up:
 	docker compose up -d db
@@ -15,6 +15,9 @@ migrate:
 
 seed:
 	uv run python manage.py seed_demo
+
+seed-reset:
+	uv run python manage.py seed_demo --reset
 
 run:
 	uv run python manage.py runserver

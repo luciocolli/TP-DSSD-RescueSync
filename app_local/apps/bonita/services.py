@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 
+import httpx
+
 from apps.emergencies.models import Emergency
 
 from .client import BonitaClient, BonitaError
@@ -15,8 +17,9 @@ logger = logging.getLogger(__name__)
 def start_emergency_process(emergency: Emergency) -> ProcessInstance:
     """Start a Bonita process instance for the given Emergency.
 
-    Best-effort: any Bonita failure is logged and recorded in `last_error`
-    but does NOT raise. The local app must keep working even if Bonita is down.
+    Best-effort: any Bonita failure (HTTP error, auth failure, connection
+    refused, timeout) is logged and recorded in `last_error` but does NOT
+    raise. The local app must keep working even if Bonita is down.
     """
     from django.conf import settings
 
@@ -36,7 +39,7 @@ def start_emergency_process(emergency: Emergency) -> ProcessInstance:
         instance.status = "started"
         instance.last_error = ""
         instance.save(update_fields=["bonita_case_id", "status", "last_error", "updated_at"])
-    except BonitaError as exc:
+    except (BonitaError, httpx.RequestError) as exc:
         logger.warning("Bonita start_process failed for emergency %s: %s", emergency.pk, exc)
         instance.status = "error"
         instance.last_error = str(exc)
