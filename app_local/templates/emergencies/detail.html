@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Emergencia #{{ emergency.id }}{% endblock %}
+{% block content %}
+<div class="bg-white rounded shadow p-6 mb-4">
+  <div class="flex justify-between items-start">
+    <div>
+      <h1 class="text-xl font-semibold">{{ emergency.zone }}</h1>
+      <p class="text-sm text-slate-600">{{ emergency.municipality.name }}</p>
+    </div>
+    <span class="text-xs px-2 py-1 bg-slate-200 rounded">{{ emergency.get_status_display }}</span>
+  </div>
+  <dl class="mt-4 grid grid-cols-2 gap-2 text-sm">
+    <dt class="text-slate-500">Tipo</dt><dd>{{ emergency.get_disaster_type_display }}</dd>
+    <dt class="text-slate-500">Gravedad</dt><dd>{{ emergency.get_severity_display }}</dd>
+    <dt class="text-slate-500">Ventana</dt><dd>{{ emergency.convocatoria_window_minutes }} min</dd>
+    <dt class="text-slate-500">Operador</dt><dd>{{ emergency.operator.username }}</dd>
+  </dl>
+  {% if emergency.description %}
+    <p class="mt-3 text-sm bg-slate-50 p-3 rounded">{{ emergency.description }}</p>
+  {% endif %}
+</div>
+
+<div class="bg-white rounded shadow p-4 mb-4">
+  <div class="flex justify-between items-center mb-2">
+    <h2 class="font-semibold">Lotes de necesidades</h2>
+    {% if is_coordinador %}
+      <a href="{% url 'emergencies:lot_create' emergency.pk %}" class="text-sm bg-slate-800 text-white px-2 py-1 rounded">+ Lote</a>
+    {% endif %}
+  </div>
+  <table class="w-full text-sm">
+    <thead class="text-left text-slate-500">
+      <tr><th>Recurso</th><th>Cantidad</th><th>Tipo</th><th>Cubierto</th></tr>
+    </thead>
+    <tbody class="divide-y">
+      {% for lot in lots %}
+        <tr>
+          <td class="py-2">{{ lot.get_resource_type_display }}</td>
+          <td>{{ lot.quantity_required }}</td>
+          <td>{% if lot.is_support %}apoyo{% else %}principal{% endif %}</td>
+          <td>{{ lot.quantity_covered }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="py-2 text-slate-500">Aun sin lotes.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

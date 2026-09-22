@@ -1,0 +1,43 @@
+"""Auth views: login, logout, post-login redirect to role-aware dashboard."""
+
+from django.contrib.auth import login
+from django.contrib.auth.views import LoginView, LogoutView
+from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
+
+from .forms import LoginForm, SignupForm
+from .rbac import ROLE_AUDITOR, ROLE_COORDINADOR, ROLE_ONG, ROLE_OPERADOR
+
+
+class RescueSyncLoginView(LoginView):
+    template_name = "registration/login.html"
+    authentication_form = LoginForm
+    redirect_authenticated_user = True
+
+
+class RescueSyncLogoutView(LogoutView):
+    next_page = reverse_lazy("accounts:login")
+
+
+def post_login_redirect(request):
+    """Pick the landing page based on the user's role."""
+    role = getattr(request.user, "role", None)
+    return {
+        ROLE_COORDINADOR: redirect("emergencies:list"),
+        ROLE_OPERADOR: redirect("emergencies:list"),
+        ROLE_ONG: redirect("offers:list"),
+        ROLE_AUDITOR: redirect("dashboard:home"),
+    }.get(role, redirect("dashboard:home"))
+
+
+def signup(request):
+    """Minimal self-service signup. In production restrict via admin."""
+    if request.method == "POST":
+        form = SignupForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect("accounts:post_login_redirect")
+    else:
+        form = SignupForm()
+    return render(request, "registration/signup.html", {"form": form})

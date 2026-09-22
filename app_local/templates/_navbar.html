@@ -1,0 +1,36 @@
+<nav class="bg-slate-800 text-white">
+  <div class="container mx-auto px-4 flex items-center gap-4 h-12">
+    <a href="{% url 'dashboard:home' %}" class="font-bold">RescueSync</a>
+    <span class="text-xs px-2 py-0.5 rounded bg-slate-700">{{ current_role }}</span>
+
+    <div class="flex-1 flex items-center gap-3 text-sm">
+      {% if is_coordinador or is_operador or is_auditor %}
+        <a href="{% url 'emergencies:list' %}" class="hover:underline">Emergencias</a>
+      {% endif %}
+      {% if is_representante_ong or is_coordinador or is_auditor %}
+        <a href="{% url 'offers:list' %}" class="hover:underline">Ofertas</a>
+      {% endif %}
+      {% if is_coordinador or is_auditor %}
+        <a href="{% url 'organizations:list' %}" class="hover:underline">ONGs</a>
+        <a href="{% url 'bonita:case_list' %}" class="hover:underline">Casos Bonita</a>
+      {% endif %}
+      {% if is_auditor or is_coordinador %}
+        <a href="{% url 'dashboard:home' %}" class="hover:underline">Dashboard</a>
+      {% endif %}
+      {% if is_operador %}
+        <a href="{% url 'emergencies:create' %}" class="hover:underline">+ Emergencia</a>
+      {% endif %}
+      {% if is_representante_ong %}
+        <a href="{% url 'offers:create' %}" class="hover:underline">+ Oferta</a>
+      {% endif %}
+    </div>
+
+    <div class="text-sm flex items-center gap-3">
+      <span>{{ user.username }}</span>
+      <form method="post" action="{% url 'accounts:logout' %}" class="inline">
+        {% csrf_token %}
+        <button class="text-red-300 hover:text-red-100">Salir</button>
+      </form>
+    </div>
+  </div>
+</nav>
