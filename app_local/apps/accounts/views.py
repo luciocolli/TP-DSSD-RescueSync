@@ -1,11 +1,14 @@
 """Auth views: login, logout, post-login redirect to role-aware dashboard."""
 
+from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.views import LoginView, LogoutView
-from django.shortcuts import redirect, render
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 
 from .forms import LoginForm, SignupForm
+from .models import User
 from .rbac import ROLE_AUDITOR, ROLE_COORDINADOR, ROLE_ONG, ROLE_OPERADOR
 
 
@@ -28,6 +31,17 @@ def post_login_redirect(request):
         ROLE_ONG: redirect("offers:list"),
         ROLE_AUDITOR: redirect("dashboard:home"),
     }.get(role, redirect("dashboard:home"))
+
+
+def switch_user(request, user_id: int):
+    """DEBUG-only: impersonate a user without a password. Hard-gated by DEBUG."""
+    if not settings.DEBUG:
+        raise Http404
+    if request.method != "POST":
+        return redirect("dashboard:home")
+    target = get_object_or_404(User, pk=user_id)
+    login(request, target, backend="django.contrib.auth.backends.ModelBackend")
+    return post_login_redirect(request)
 
 
 def signup(request):
