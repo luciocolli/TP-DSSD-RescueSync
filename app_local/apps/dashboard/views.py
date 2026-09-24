@@ -12,12 +12,17 @@ from apps.offers.models import Offer, OfferStatus
 from apps.organizations.models import ONG
 
 
+def _bucket_by_status(queryset, choices_enum):
+    return [
+        {"status": choices_enum(row["status"]).label, "count": row["count"]}
+        for row in queryset.values("status").annotate(count=Count("id")).order_by("status")
+    ]
+
+
 @role_required("auditor", "centro_coordinador")
 def dashboard_home(request):
-    emergencies_by_status = (
-        Emergency.objects.values("status").annotate(n=Count("id")).order_by("status")
-    )
-    offers_by_status = Offer.objects.values("status").annotate(n=Count("id")).order_by("status")
+    emergencies_by_status = _bucket_by_status(Emergency.objects, EmergencyStatus)
+    offers_by_status = _bucket_by_status(Offer.objects, OfferStatus)
     total_emergencies = Emergency.objects.count()
     total_ongs = ONG.objects.filter(is_active=True).count()
     total_offers = Offer.objects.count()
@@ -26,15 +31,13 @@ def dashboard_home(request):
     consortium_pct = round(100 * consortium_offers / total_offers, 1) if total_offers else 0
 
     context = {
-        "emergencies_by_status": list(emergencies_by_status),
-        "offers_by_status": list(offers_by_status),
+        "emergencies_by_status": emergencies_by_status,
+        "offers_by_status": offers_by_status,
         "total_emergencies": total_emergencies,
         "total_ongs": total_ongs,
         "total_offers": total_offers,
         "total_lots": total_lots,
         "consortium_offers": consortium_offers,
         "consortium_pct": consortium_pct,
-        "status_choices_emergency": EmergencyStatus.choices,
-        "status_choices_offer": OfferStatus.choices,
     }
     return render(request, "dashboard/home.html", context)
