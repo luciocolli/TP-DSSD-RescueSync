@@ -4,6 +4,12 @@ Plataforma para coordinar la respuesta ante desastres naturales a nivel regional
 
 Hoy el repo contiene dos piezas: el **proceso BPM** modelado en Bonita (Entrega 1) y el **esqueleto de la app web local** en Django (Entrega 2). El resto del enunciado queda por desarrollar en entregas futuras.
 
+## Quickstart
+
+La app Django vive en `app_local/`. Para levantar el entorno, instalar dependencias, migrar y correr el seed demo, segui las instrucciones de:
+
+[`app_local/README.md` → Quickstart](app_local/README.md#quickstart)
+
 ---
 
 ## Directorios
