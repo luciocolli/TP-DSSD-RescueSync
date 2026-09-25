@@ -206,8 +206,18 @@
       <data xmi:type="process:Data" xmi:id="_MgflcKuzEfGXZucFURQGfA" documentation="opcion que elige el Coordinador" name="opcionElegida" dataType="_Q6IGUaY3EfGXZucFURQGfA">
         <defaultValue xmi:type="expression:Expression" xmi:id="_MgflcauzEfGXZucFURQGfA" content=""/>
       </data>
-      <data xmi:type="process:Data" xmi:id="_hAJ1oKu1EfGXZucFURQGfA" name="lotesCubiertos" dataType="_Q6IGTKY3EfGXZucFURQGfA">
+      <data xmi:type="process:Data" xmi:id="_hAJ1oKu1EfGXZucFURQGfA" name="lotes_cubiertos" dataType="_Q6IGTKY3EfGXZucFURQGfA">
         <defaultValue xmi:type="expression:Expression" xmi:id="_hAJ1oau1EfGXZucFURQGfA" content="" returnType="java.lang.Boolean"/>
+      </data>
+      <data xmi:type="process:Data" xmi:id="_tRdsMLkcEfGMX5tRUb2xHQ" name="emergencia_id" dataType="_Q6IGTqY3EfGXZucFURQGfA">
+        <defaultValue xmi:type="expression:Expression" xmi:id="_tReTQLkcEfGMX5tRUb2xHQ" name="emergencia_id_input" content="emergencia_id_input" type="TYPE_CONTRACT_INPUT" returnType="java.lang.Integer">
+          <referencedElements xmi:type="process:ContractInput" xmi:id="_962q4LkdEfGMX5tRUb2xHQ" name="emergencia_id_input" type="INTEGER">
+            <mapping xmi:type="process:ContractInputMapping" xmi:id="_962q4bkdEfGMX5tRUb2xHQ"/>
+          </referencedElements>
+        </defaultValue>
+      </data>
+      <data xmi:type="process:Data" xmi:id="_3DPIQLkcEfGMX5tRUb2xHQ" name="decision_coordinador" dataType="_Q6IGUaY3EfGXZucFURQGfA">
+        <defaultValue xmi:type="expression:Expression" xmi:id="_3DPIQbkcEfGMX5tRUb2xHQ" content=""/>
       </data>
       <formMapping xmi:type="process:FormMapping" xmi:id="_8okCsKY8EfGXZucFURQGfA">
         <targetForm xmi:type="expression:Expression" xmi:id="_8okCsaY8EfGXZucFURQGfA" name="" content="" type="FORM_REFERENCE_TYPE" returnTypeFixed="true"/>
@@ -273,8 +283,8 @@
       </connections>
       <connections xmi:type="process:SequenceFlow" xmi:id="_m6pdMK1tEfGXZucFURQGfA" name="Se cubren lotes" target="_B-ZogKZJEfGXZucFURQGfA" source="_EhLrIKZFEfGXZucFURQGfA">
         <decisionTable xmi:type="decision:DecisionTable" xmi:id="_m6pdMa1tEfGXZucFURQGfA"/>
-        <condition xmi:type="expression:Expression" xmi:id="_m6pdMq1tEfGXZucFURQGfA" name="newScript()" content="lotesCubiertos == true" interpreter="GROOVY" type="TYPE_READ_ONLY_SCRIPT" returnType="java.lang.Boolean" returnTypeFixed="true">
-          <referencedElements xmi:type="process:Data" xmi:id="_14VCkK4fEfGXZucFURQGfA" name="lotesCubiertos" dataType="_Q6IGTKY3EfGXZucFURQGfA"/>
+        <condition xmi:type="expression:Expression" xmi:id="_m6pdMq1tEfGXZucFURQGfA" name="newScript()" content="lotes_cubiertos == true" interpreter="GROOVY" type="TYPE_READ_ONLY_SCRIPT" returnType="java.lang.Boolean" returnTypeFixed="true">
+          <referencedElements xmi:type="process:Data" xmi:id="_14VCkK4fEfGXZucFURQGfA" name="lotes_cubiertos" dataType="_Q6IGTKY3EfGXZucFURQGfA"/>
         </condition>
       </connections>
       <connections xmi:type="process:SequenceFlow" xmi:id="_yErssK1tEfGXZucFURQGfA" name="Continuar con cobertura parcial" target="_B-ZogKZJEfGXZucFURQGfA" source="_vO4q0KZHEfGXZucFURQGfA">
@@ -291,7 +301,11 @@
       <actors xmi:type="process:Actor" xmi:id="_yhzSAKu2EfGXZucFURQGfA" name="Operador Municipal"/>
       <actors xmi:type="process:Actor" xmi:id="_CW-a8Ku3EfGXZucFURQGfA" name="Coordinador Regional"/>
       <actors xmi:type="process:Actor" xmi:id="_JrQg4Ku3EfGXZucFURQGfA" name="Representante ONG"/>
-      <contract xmi:type="process:Contract" xmi:id="_8okCtKY8EfGXZucFURQGfA"/>
+      <contract xmi:type="process:Contract" xmi:id="_8okCtKY8EfGXZucFURQGfA">
+        <inputs xmi:type="process:ContractInput" xmi:id="_VlX04LkdEfGMX5tRUb2xHQ" name="emergencia_id_input" type="INTEGER">
+          <mapping xmi:type="process:ContractInputMapping" xmi:id="_VlX04bkdEfGMX5tRUb2xHQ"/>
+        </inputs>
+      </contract>
       <searchIndexes xmi:type="process:SearchIndex" xmi:id="_8ojboKY8EfGXZucFURQGfA">
         <name xmi:type="expression:Expression" xmi:id="_8ojboaY8EfGXZucFURQGfA" content="" returnTypeFixed="true"/>
         <value xmi:type="expression:Expression" xmi:id="_8ojboqY8EfGXZucFURQGfA" content="" returnTypeFixed="true"/>
