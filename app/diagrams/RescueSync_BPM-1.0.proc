@@ -8,7 +8,7 @@
           <dynamicDescription xmi:type="expression:Expression" xmi:id="_jyVBkKY_EfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <stepSummary xmi:type="expression:Expression" xmi:id="_jyVBkqY_EfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
         </elements>
-        <elements xmi:type="process:Task" xmi:id="_QPvWQKZAEfGXZucFURQGfA" name="Registrar Emergencia" outgoing="_3-C3gKZAEfGXZucFURQGfA" incoming="_RMEboKZAEfGXZucFURQGfA" actor="_yhzSAKu2EfGXZucFURQGfA">
+        <elements xmi:type="process:Task" xmi:id="_QPvWQKZAEfGXZucFURQGfA" name="Registrar Emergencia" outgoing="_3-C3gKZAEfGXZucFURQGfA" incoming="_RMEboKZAEfGXZucFURQGfA" actor="_yhzSAKu2EfGXZucFURQGfA" overrideActorsOfTheLane="false">
           <dynamicLabel xmi:type="expression:Expression" xmi:id="_QPv9UaZAEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <dynamicDescription xmi:type="expression:Expression" xmi:id="_QPv9UKZAEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <stepSummary xmi:type="expression:Expression" xmi:id="_QPv9UqZAEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
@@ -23,7 +23,7 @@
           <contract xmi:type="process:Contract" xmi:id="_QPv9WKZAEfGXZucFURQGfA"/>
           <expectedDuration xmi:type="expression:Expression" xmi:id="_QPv9W6ZAEfGXZucFURQGfA" name="" content="" returnType="java.lang.Long" returnTypeFixed="true"/>
         </elements>
-        <elements xmi:type="process:Task" xmi:id="_B-ZogKZJEfGXZucFURQGfA" name="Seleccionar y Adjudicar Ofertas" outgoing="_PWPVcKuxEfGXZucFURQGfA" incoming="_m6pdMK1tEfGXZucFURQGfA _yErssK1tEfGXZucFURQGfA" actor="_yhzSAKu2EfGXZucFURQGfA">
+        <elements xmi:type="process:Task" xmi:id="_B-ZogKZJEfGXZucFURQGfA" name="Seleccionar y Adjudicar Ofertas" outgoing="_PWPVcKuxEfGXZucFURQGfA" incoming="_m6pdMK1tEfGXZucFURQGfA _yErssK1tEfGXZucFURQGfA" actor="_yhzSAKu2EfGXZucFURQGfA" overrideActorsOfTheLane="false">
           <dynamicLabel xmi:type="expression:Expression" xmi:id="_B-ZogqZJEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <dynamicDescription xmi:type="expression:Expression" xmi:id="_B-ZogaZJEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <stepSummary xmi:type="expression:Expression" xmi:id="_B-Zog6ZJEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
@@ -40,7 +40,7 @@
         </elements>
       </elements>
       <elements xmi:type="process:Lane" xmi:id="_I-J0cKY_EfGXZucFURQGfA" name="Centro Coordinador Regional" actor="_CW-a8Ku3EfGXZucFURQGfA">
-        <elements xmi:type="process:Task" xmi:id="_wxtMoKZAEfGXZucFURQGfA" name="Revisar informacion y desglosar en Lotes de Necesidades" outgoing="_2gVt8KZBEfGXZucFURQGfA" incoming="_3-C3gKZAEfGXZucFURQGfA _FnCYkKZIEfGXZucFURQGfA" actor="_CW-a8Ku3EfGXZucFURQGfA">
+        <elements xmi:type="process:Task" xmi:id="_wxtMoKZAEfGXZucFURQGfA" name="Revisar informacion y desglosar en Lotes de Necesidades" outgoing="_2gVt8KZBEfGXZucFURQGfA" incoming="_3-C3gKZAEfGXZucFURQGfA _FnCYkKZIEfGXZucFURQGfA" actor="_CW-a8Ku3EfGXZucFURQGfA" overrideActorsOfTheLane="false">
           <dynamicLabel xmi:type="expression:Expression" xmi:id="_wxtMoqZAEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <dynamicDescription xmi:type="expression:Expression" xmi:id="_wxtMoaZAEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <stepSummary xmi:type="expression:Expression" xmi:id="_wxtMo6ZAEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
@@ -86,7 +86,7 @@
           <expectedDuration xmi:type="expression:Expression" xmi:id="_XZo-7KZFEfGXZucFURQGfA" name="" content="" returnType="java.lang.Long" returnTypeFixed="true"/>
         </elements>
         <elements xmi:type="process:ServiceTask" xmi:id="_WxIigKZHEfGXZucFURQGfA" name="Publicar oficialmente la convocatoria " outgoing="_Mus0QKZHEfGXZucFURQGfA" incoming="_2gVt8KZBEfGXZucFURQGfA">
-          <dynamicLabel xmi:type="expression:Expression" xmi:id="_yVPmgaZBEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
+          <dynamicLabel xmi:type="expression:Expression" xmi:id="_yVPmgaZBEfGXZucFURQGfA" name="Publicar oficialmente la oferta" content="Publicar oficialmente la oferta" returnTypeFixed="true"/>
           <dynamicDescription xmi:type="expression:Expression" xmi:id="_yVPmgKZBEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <stepSummary xmi:type="expression:Expression" xmi:id="_yVPmgqZBEfGXZucFURQGfA" name="" content="" returnTypeFixed="true"/>
           <connectors xmi:type="process:Connector" xmi:id="_v949sLoCEfGkwo047Kos8Q" name="publicarConvocatoria" definitionId="rest-post" event="ON_ENTER" definitionVersion="1.5.1">
@@ -1196,8 +1196,7 @@
         <decisionTable xmi:type="decision:DecisionTable" xmi:id="_3duN8K1tEfGXZucFURQGfA"/>
         <condition xmi:type="expression:Expression" xmi:id="_3duN8a1tEfGXZucFURQGfA" name="" content="" returnType="java.lang.Boolean" returnTypeFixed="true"/>
       </connections>
-      <actors xmi:type="process:Actor" xmi:id="_7FolcKY-EfGXZucFURQGfA" name="Actor1"/>
-      <actors xmi:type="process:Actor" xmi:id="_yhzSAKu2EfGXZucFURQGfA" name="Operador Municipal"/>
+      <actors xmi:type="process:Actor" xmi:id="_yhzSAKu2EfGXZucFURQGfA" name="Operador Municipal" initiator="true"/>
       <actors xmi:type="process:Actor" xmi:id="_CW-a8Ku3EfGXZucFURQGfA" name="Coordinador Regional"/>
       <actors xmi:type="process:Actor" xmi:id="_JrQg4Ku3EfGXZucFURQGfA" name="Representante ONG"/>
       <contract xmi:type="process:Contract" xmi:id="_8okCtKY8EfGXZucFURQGfA">

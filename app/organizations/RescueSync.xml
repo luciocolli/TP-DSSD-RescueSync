@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<organization:Organization xmlns:organization="http://documentation.bonitasoft.com/organization-xml-schema/1.1">
+  <customUserInfoDefinitions/>
+  <users>
+    <user userName="operador.municipal">
+      <firstName>Juan</firstName>
+      <lastName>Perez</lastName>
+      <title>Mr</title>
+      <jobTitle>Operador Municipal</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>operador@municipio.gov.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+    <user userName="coordinador.regional">
+      <firstName>Maria</firstName>
+      <lastName>Gomez</lastName>
+      <title>Mrs</title>
+      <jobTitle>Coordinador Regional</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>coordinador@region.gov.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+    <user userName="representante.ong">
+      <firstName>Carlos</firstName>
+      <lastName>Lopez</lastName>
+      <title>Mr</title>
+      <jobTitle>Representante de ONG</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>contacto@ong.org</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+    <user userName="sistema.nacional">
+      <firstName>Admin</firstName>
+      <lastName>Nacion</lastName>
+      <title>Mr</title>
+      <jobTitle>Sistema Nacional</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>api@nacion.gov.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+    <user userName="auditor.directivo">
+      <firstName>Ana</firstName>
+      <lastName>Martinez</lastName>
+      <title>Mrs</title>
+      <jobTitle>Auditor y Directivo</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>auditoria@rescuesync.gov.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+  </users>
+  <roles>
+    <role name="operador_municipal">
+      <displayName>Operador municipal</displayName>
+      <description>Responsable de registrar las emergencias y seleccionar ofertas validadas</description>
+    </role>
+    <role name="coordinador_regional">
+      <displayName>Centro coordinador regional</displayName>
+      <description>Responsable de desglosar lotes de necesidades y monitorear el despliegue</description>
+    </role>
+    <role name="representante_ong">
+      <displayName>Representante de ONG</displayName>
+      <description>Responsable de cargar y gestionar las ofertas de ayuda o consorcios</description>
+    </role>
+    <role name="sistema_nacional">
+      <displayName>Sistema Nacional</displayName>
+      <description>Entidad externa encargada de validar, bloquear y liberar recursos a nivel nacional</description>
+    </role>
+    <role name="auditor_directivo">
+      <displayName>Auditor / Directivo</displayName>
+      <description>Personal encargado del dashboard, métricas y evaluación de procesos</description>
+    </role>
+  </roles>
+  <groups>
+    <group name="rescuesync">
+      <displayName>RescueSync</displayName>
+      <description>Organización raíz de la plataforma RescueSync</description>
+    </group>
+    <group name="municipios" parentPath="/rescuesync">
+      <displayName>Municipios Afectados</displayName>
+      <description>Municipios que registran emergencias ante desastres naturales</description>
+    </group>
+    <group name="centros_regionales" parentPath="/rescuesync">
+      <displayName>Centros Regionales</displayName>
+      <description>Centros encargados de la coordinación de la zona afectada</description>
+    </group>
+    <group name="ongs_rescatistas" parentPath="/rescuesync">
+      <displayName>ONGs y Rescatistas</displayName>
+      <description>Organizaciones no gubernamentales que ofrecen ayuda y recursos</description>
+    </group>
+    <group name="nacion" parentPath="/rescuesync">
+      <displayName>Entidades Nacionales</displayName>
+      <description>Organismos gubernamentales de control a nivel nacional</description>
+    </group>
+  </groups>
+  <memberships>
+    <membership>
+      <userName>operador.municipal</userName>
+      <roleName>operador_municipal</roleName>
+      <groupName>municipios</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
+    </membership>
+    <membership>
+      <userName>coordinador.regional</userName>
+      <roleName>coordinador_regional</roleName>
+      <groupName>centros_regionales</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
+    </membership>
+    <membership>
+      <userName>representante.ong</userName>
+      <roleName>representante_ong</roleName>
+      <groupName>ongs_rescatistas</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
+    </membership>
+    <membership>
+      <userName>sistema.nacional</userName>
+      <roleName>sistema_nacional</roleName>
+      <groupName>nacion</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
+    </membership>
+    <membership>
+      <userName>auditor.directivo</userName>
+      <roleName>auditor_directivo</roleName>
+      <groupName>rescuesync</groupName>
+    </membership>
+  </memberships>
+</organization:Organization>
