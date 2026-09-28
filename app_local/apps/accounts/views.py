@@ -25,12 +25,15 @@ class RescueSyncLogoutView(LogoutView):
 def post_login_redirect(request):
     """Pick the landing page based on the user's role."""
     role = getattr(request.user, "role", None)
-    return {
-        ROLE_COORDINADOR: redirect("emergencies:list"),
-        ROLE_OPERADOR: redirect("emergencies:list"),
-        ROLE_ONG: redirect("offers:list"),
-        ROLE_AUDITOR: redirect("dashboard:home"),
-    }.get(role, redirect("dashboard:home"))
+    routes = {
+        ROLE_COORDINADOR: "emergencies:list",
+        ROLE_OPERADOR: "emergencies:list",
+        ROLE_ONG: "offers:list",   
+        ROLE_AUDITOR: "dashboard:home",
+    }
+    target_route = routes.get(role, "dashboard:home")
+    return redirect(target_route)
+    
 
 
 def switch_user(request, user_id: int):
