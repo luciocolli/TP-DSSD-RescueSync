@@ -26,13 +26,13 @@ def start_emergency_process(emergency: Emergency) -> ProcessInstance:
     instance, _ = ProcessInstance.objects.get_or_create(emergency=emergency)
     try:
         with BonitaClient() as client:
+            # buscamos el ID numerico usando el nombre de variable de entorno
+            process_numeric_id = client.get_process_id_by_name(settings.BONITA_PROCESS_ID)
             case_id = client.start_process(
-                settings.BONITA_PROCESS_ID,
+                process_numeric_id,
                 {
-                    "emergency_id": emergency.pk,
-                    "municipality_id": emergency.municipality_id,
-                    "severity": emergency.severity,
-                    "convocatoria_window_minutes": emergency.convocatoria_window_minutes,
+                    # Solo enviamos lo que pide el Contrato de Bonita
+                    "emergencia_id_input": emergency.pk,
                 },
             )
         instance.bonita_case_id = case_id

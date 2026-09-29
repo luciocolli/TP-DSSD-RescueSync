@@ -47,47 +47,42 @@ class BonitaClient:
 
     # --- auth ----------------------------------------------------------
     def _login(self) -> None:
-        # Bonita logbook endpoint. The CSRF preflight sets X-Bonita-API-Token.
-        url = "/API/system/session"
-        # Step 1: preflight for CSRF
-        r = self._client.get(url)  # type: ignore[union-attr]
-        r.raise_for_status()
-        csrf = r.headers.get("X-Bonita-API-Token", "")
-        # Step 2: login
-        r = self._client.post(
-            url,
-            json={"username": self.username, "password": self.password},
-            headers={"X-Bonita-API-Token": csrf, "Content-Type": "application/json"},
-        )
-        if r.status_code != 200:
+        url = "/loginservice"
+        # Bonita usa x-www-form-urlencoded para el login, por eso usamos 'data=' en vez de 'json='
+        payload = {
+            "username": self.username,
+            "password": self.password,
+            "redirect": "false"
+        }
+        r = self._client.post(url, data=payload)
+        
+        if r.status_code >= 400:
             raise BonitaError(f"Bonita login failed: {r.status_code} {r.text}")
-        self._cookie = r.cookies.get("JSESSIONID", "")
-        if not self._cookie:
-            # fallback: use Set-Cookie header directly
-            self._cookie = r.headers.get("Set-Cookie", "").split(";", 1)[0]
+        # httpx guarda automáticamente JSESSIONID y X-Bonita-API-Token en self._client.cookies
 
     def _headers(self) -> dict[str, str]:
         return {
             "X-Bonita-API-Token": self._get_csrf_token(),
-            "Cookie": self._cookie,
             "Content-Type": "application/json",
+            # No necesitamos enviar "Cookie" manualmente; httpx lo hace solo.
         }
 
     def _get_csrf_token(self) -> str:
-        if not self._cookie:
+        token = self._client.cookies.get("X-Bonita-API-Token")
+        if not token:
             self._login()
-        r = self._client.get("/API/system/session")  # type: ignore[union-attr]
-        return r.headers.get("X-Bonita-API-Token", "")
+            token = self._client.cookies.get("X-Bonita-API-Token", "")
+        return token
 
     # --- operations ----------------------------------------------------
-    def start_process(self, process_id: str, variables: dict) -> str:
+    def start_process(self, process_id: str, contract_data: dict) -> str:
         """Start a new case of `process_id`. Returns the caseId."""
         url = f"/API/bpm/process/{process_id}/instantiation"
-        # Bonita expects {"variables": [{"name": k, "value": v}, ...]}
-        payload = {"variables": [{"name": k, "value": v} for k, v in variables.items()]}
-        r = self._client.post(  # type: ignore[union-attr]
+        
+        # Enviamos 'contract_data' directamente como JSON
+        r = self._client.post(
             url,
-            json=payload,
+            json=contract_data,
             headers=self._headers(),
         )
         if r.status_code not in (200, 201):
@@ -103,3 +98,20 @@ class BonitaClient:
         r = self._client.get(url, headers=self._headers())  # type: ignore[union-attr]
         r.raise_for_status()
         return r.json()
+
+    def get_process_id_by_name(self, process_name: str) -> str:
+        """Busca el proceso por nombre y devuelve su ID numérico interno."""
+        # Buscamos el proceso por nombre y nos aseguramos de que esté habilitado
+        url = f"/API/bpm/process?s={process_name}&f=activationState=ENABLED"
+        r = self._client.get(url, headers=self._headers())
+        
+        if r.status_code != 200:
+            raise BonitaError(f"Error buscando proceso {process_name}: {r.status_code}")
+            
+        procesos = r.json()
+        if not procesos:
+            raise BonitaError(f"No se encontró un proceso habilitado con el nombre: {process_name}")
+            
+        # Devolvemos el ID del primer resultado
+        return str(procesos[0]["id"])
+
