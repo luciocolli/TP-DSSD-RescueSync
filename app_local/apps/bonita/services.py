@@ -33,6 +33,7 @@ def start_emergency_process(emergency: Emergency) -> ProcessInstance:
                 {
                     # Solo enviamos lo que pide el Contrato de Bonita
                     "emergencia_id_input": emergency.pk,
+                    "duracion_minutos_input": int(emergency.convocatoria_window_minutes),
                 },
             )
         instance.bonita_case_id = case_id
@@ -45,3 +46,39 @@ def start_emergency_process(emergency: Emergency) -> ProcessInstance:
         instance.last_error = str(exc)
         instance.save(update_fields=["status", "last_error", "updated_at"])
     return instance
+
+
+def advance_lot_publication(emergency: Emergency) -> None:
+    """Busca la tarea de desglose de lotes en Bonita y la ejecuta para avanzar el proceso."""
+    try:
+        instance = emergency.bonita_instance
+        if not instance.bonita_case_id:
+            logger.warning("Emergency %s no tiene bonita_case_id asignado.", emergency.pk)
+            return
+
+        with BonitaClient() as client:
+            # 1. Obtenemos todas las tareas listas/pendientes
+            tasks = client.get_pending_tasks()
+
+            # 2. Filtramos la tarea especifica de este caso y con ese nombre exacto
+            target_task = None
+            for task in tasks:
+                if (
+                    str(task.get("caseId")) == str(instance.bonita_case_id)
+                    and task.get("name") == "Revisar informacion y desglosar en Lotes de Necesidades"
+                ):
+                    target_task = task
+                    break
+
+            # 3. Si la encontramos, la ejecutamos
+            if target_task:
+                client.execute_task(task_id=target_task["id"])
+                logger.info("Tarea de lotes completada en Bonita para emergency %s", emergency.pk)
+            else:
+                logger.warning(
+                    "No se encontro la tarea 'Revisar informacion...' para el caso %s",
+                    instance.bonita_case_id,
+                )
+
+    except (BonitaError, httpx.RequestError) as exc:
+        logger.warning("Error al avanzar tarea de lotes en Bonita para emergency %s: %s", emergency.pk, exc)

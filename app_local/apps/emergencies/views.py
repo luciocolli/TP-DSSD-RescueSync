@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.decorators import role_required
-from apps.bonita.services import start_emergency_process
+from apps.bonita.services import start_emergency_process, advance_lot_publication
 
 from .forms import EmergencyForm, LotForm
 from .models import Emergency, EmergencyStatus
@@ -63,6 +63,9 @@ def lot_create(request, emergency_id: int):
             if emergency.status == EmergencyStatus.REGISTERED:
                 emergency.status = EmergencyStatus.LOTS_PUBLISHED
                 emergency.save(update_fields=["status", "updated_at"])
+
+                advance_lot_publication(emergency)
+
             messages.success(request, "Lote agregado.")
             return redirect(emergency.get_absolute_url())
     else:
