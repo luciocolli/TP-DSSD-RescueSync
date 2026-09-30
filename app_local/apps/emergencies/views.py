@@ -1,11 +1,13 @@
 """Views for emergencies + lots. Operator and coordinator flows."""
 
+import json
+
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from apps.accounts.decorators import role_required
-from apps.bonita.services import start_emergency_process, advance_lot_publication
+from apps.bonita.services import start_emergency_process, advance_lot_publication, advance_registration_task
 
 from .forms import EmergencyForm, LotForm
 from .models import Emergency, EmergencyStatus
@@ -31,7 +33,12 @@ def emergency_create(request):
             emergency.save()
             # Kick off Bonita process (best-effort; never block UX)
             try:
+                # 1. Instanciamos el proceso
                 start_emergency_process(emergency)
+
+                # 2. Auto-completamos la tarea del Operador al instante
+                advance_registration_task(emergency)
+
             except Exception as exc:  # noqa: BLE001 - Bonita is external
                 messages.warning(request, f"Bonita no respondio: {exc}")
             messages.success(request, "Emergencia registrada.")
@@ -56,20 +63,38 @@ def emergency_detail(request, pk: int):
 @require_http_methods(["GET", "POST"])
 def lot_create(request, emergency_id: int):
     emergency = get_object_or_404(Emergency, pk=emergency_id)
+    
     if request.method == "POST":
-        form = LotForm(request.POST, emergency=emergency)
-        if form.is_valid():
-            form.save()
-            if emergency.status == EmergencyStatus.REGISTERED:
-                emergency.status = EmergencyStatus.LOTS_PUBLISHED
-                emergency.save(update_fields=["status", "updated_at"])
+        lotes_data = request.POST.get("lotes_data")
+        
+        if lotes_data:
+            # Decodificamos el string JSON a una lista de Python
+            lotes_list = json.loads(lotes_data)
+            lotes_guardados = 0
+            
+            for lote_dict in lotes_list:
+                # Le pasamos el diccionario al form para que valide los tipos de datos
+                form = LotForm(lote_dict, emergency=emergency)
+                if form.is_valid():
+                    form.save()
+                    lotes_guardados += 1
+            
+            # Si guardamos al menos un lote, cambiamos el estado y avanzamos Bonita
+            if lotes_guardados > 0:
+                if emergency.status == EmergencyStatus.REGISTERED:
+                    emergency.status = EmergencyStatus.LOTS_PUBLISHED
+                    emergency.save(update_fields=["status", "updated_at"])
 
-                advance_lot_publication(emergency)
-
-            messages.success(request, "Lote agregado.")
-            return redirect(emergency.get_absolute_url())
-    else:
-        form = LotForm(emergency=emergency)
+                    # Bonita avanza una única vez con todos los lotes ya en la base
+                    advance_lot_publication(emergency)
+                
+                messages.success(request, f"Se agregaron {lotes_guardados} lotes correctamente.")
+                return redirect(emergency.get_absolute_url())
+            else:
+                messages.error(request, "No se pudo guardar ningún lote. Verifica los datos.")
+    
+    # Flujo GET normal
+    form = LotForm(emergency=emergency)
     return render(
         request,
         "emergencies/lot_form.html",

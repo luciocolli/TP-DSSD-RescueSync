@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 
 import httpx
 
@@ -40,6 +41,13 @@ def start_emergency_process(emergency: Emergency) -> ProcessInstance:
         instance.status = "started"
         instance.last_error = ""
         instance.save(update_fields=["bonita_case_id", "status", "last_error", "updated_at"])
+
+        # Pausa de 1 segundo para que Bonita termine de crear la tarea
+        time.sleep(1)
+
+        # Auto-completamos la primera tarea inmediatamente después de crear el caso
+        advance_registration_task(emergency)
+
     except (BonitaError, httpx.RequestError) as exc:
         logger.warning("Bonita start_process failed for emergency %s: %s", emergency.pk, exc)
         instance.status = "error"
@@ -70,9 +78,19 @@ def advance_lot_publication(emergency: Emergency) -> None:
                     target_task = task
                     break
 
-            # 3. Si la encontramos, la ejecutamos
+            # 3. Si la encontramos, la asignamos y luego la ejecutamos
             if target_task:
-                client.execute_task(task_id=target_task["id"])
+                task_id = target_task["id"]
+                
+                # A. Buscamos nuestro ID de usuario (walter.bates)
+                current_user_id = client.get_current_user_id()
+                
+                # B. Nos asignamos la tarea
+                client.assign_task(task_id, current_user_id)
+                logger.info(f"Tarea {task_id} asignada al usuario {current_user_id}")
+                
+                # C. Ahora sí, la ejecutamos sin que Bonita explote
+                client.execute_task(task_id=task_id)
                 logger.info("Tarea de lotes completada en Bonita para emergency %s", emergency.pk)
             else:
                 logger.warning(
@@ -82,3 +100,43 @@ def advance_lot_publication(emergency: Emergency) -> None:
 
     except (BonitaError, httpx.RequestError) as exc:
         logger.warning("Error al avanzar tarea de lotes en Bonita para emergency %s: %s", emergency.pk, exc)
+
+
+def advance_registration_task(emergency: Emergency) -> None:
+    """Busca la primera tarea 'Registrar Emergencia' y la auto-completa inmediatamente."""
+    try:
+        instance = emergency.bonita_instance
+        if not instance.bonita_case_id:
+            logger.warning("Emergency %s no tiene bonita_case_id asignado.", emergency.pk)
+            return
+
+        with BonitaClient() as client:
+            # 1. Obtenemos todas las tareas listas/pendientes
+            tasks = client.get_pending_tasks()
+
+            # 2. Filtramos la tarea especifica de este caso
+            target_task = None
+            for task in tasks:
+                if (
+                    str(task.get("caseId")) == str(instance.bonita_case_id)
+                    and task.get("name") == "Registrar Emergencia"
+                ):
+                    target_task = task
+                    break
+
+            # 3. Si la encontramos, la asignamos y la ejecutamos
+            if target_task:
+                task_id = target_task["id"]
+                current_user_id = client.get_current_user_id()
+                
+                client.assign_task(task_id, current_user_id)
+                client.execute_task(task_id=task_id)
+                logger.info("Tarea de registro auto-completada en Bonita para emergency %s", emergency.pk)
+            else:
+                logger.warning(
+                    "No se encontro la tarea 'Registrar Emergencia' para el caso %s",
+                    instance.bonita_case_id,
+                )
+
+    except (BonitaError, httpx.RequestError) as exc:
+        logger.warning("Error al autocompletar tarea de registro en Bonita para emergency %s: %s", emergency.pk, exc)

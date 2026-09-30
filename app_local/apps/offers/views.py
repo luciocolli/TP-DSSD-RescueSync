@@ -3,6 +3,7 @@
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 
+from apps.emergencies.models import EmergencyStatus
 from apps.accounts.decorators import role_required
 
 from .forms import OfferForm
@@ -11,7 +12,10 @@ from .models import Offer, OfferStatus, OfferVersion
 
 def _offer_editable(offer: Offer) -> bool:
     """Ofertas solo se editan dentro de la ventana y mientras no esten validadas."""
-    return offer.status in {OfferStatus.DRAFT, OfferStatus.SUBMITTED}
+    # Validación centralizada: ¿La emergencia sigue aceptando ofertas?
+    window_is_open = offer.lot.emergency.status == EmergencyStatus.LOTS_PUBLISHED
+    
+    return offer.status in {OfferStatus.DRAFT, OfferStatus.SUBMITTED} and window_is_open
 
 
 @role_required("representante_ong", "centro_coordinador", "auditor")
@@ -28,9 +32,17 @@ def offer_create(request):
         form = OfferForm(request.POST)
         if form.is_valid():
             offer = form.save(commit=False)
+
+            # 1. VALIDACIÓN: Evitar que se guarde si el tiempo ya pasó
+            if offer.lot.emergency.status != EmergencyStatus.LOTS_PUBLISHED:
+                messages.error(request, "El periodo de recepción de ofertas ha cerrado. No se guardaron los cambios.")
+                # Redirigimos a la lista de ofertas (o donde prefieras)
+                return redirect("offers:list")
+            
             offer.submitted_by = request.user
             offer.status = OfferStatus.SUBMITTED
             offer.save()
+
             OfferVersion.objects.create(
                 offer=offer,
                 version_number=offer.version,
@@ -60,9 +72,12 @@ def offer_detail(request, pk: int):
 @role_required("representante_ong")
 def offer_edit(request, pk: int):
     offer = get_object_or_404(Offer, pk=pk, submitted_by=request.user)
+
+    # Esta llamada ahora verifica automáticamente si la ventana de la emergencia cerró
     if not _offer_editable(offer):
         messages.error(request, "La oferta ya no puede editarse (ventana cerrada o validada).")
         return redirect(offer.get_absolute_url())
+    
     if request.method == "POST":
         form = OfferForm(request.POST, instance=offer)
         if form.is_valid():

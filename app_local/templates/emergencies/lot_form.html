@@ -1,18 +1,120 @@
 {% extends "base.html" %}
 {% block title %}Nuevo lote{% endblock %}
+
 {% block content %}
-<div class="max-w-xl mx-auto bg-white p-6 rounded shadow">
+<div class="max-w-2xl mx-auto bg-white p-6 rounded shadow">
   <h1 class="text-xl font-semibold mb-4">Agregar lote a: {{ emergency.zone }}</h1>
-  <form method="post" class="space-y-3">
+  
+  <form method="post" id="lotes-form" class="space-y-6" novalidate onsubmit="return validarEnvioFinal()">
     {% csrf_token %}
-    {% for field in form %}
-      <div>
-        <label class="block text-sm font-medium">{{ field.label }}</label>
-        {{ field }}
-        {% if field.errors %}<p class="text-red-600 text-xs mt-1">{{ field.errors|join:", " }}</p>{% endif %}
+    
+    <!-- Campo oculto donde guardaremos el JSON para el backend -->
+    <input type="hidden" name="lotes_data" id="lotes_data" value="[]">
+
+    <!-- SECCIÓN DE CARGA -->
+    <div class="space-y-3 border-b pb-6">
+      {% for field in form %}
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}
+            <p class="text-red-600 text-xs mt-1">{{ field.errors|join:", " }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+      
+      <button type="button" onclick="agregarLoteTemporal()" class="mt-2 bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 transition">
+        + Agregar a la lista
+      </button>
+    </div>
+
+    <!-- SECCIÓN DE LISTA (Oculta hasta que se agregue el primer lote) -->
+    <div id="tabla-container" class="hidden">
+      <h2 class="text-lg font-medium mb-3">Lotes listos para guardar:</h2>
+      
+      <div class="overflow-x-auto border rounded">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Recurso</th>
+              <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Cantidad</th>
+              <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Notas</th>
+              <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Soporte</th>
+            </tr>
+          </thead>
+          <tbody id="lista-lotes-body" class="bg-white divide-y divide-gray-200">
+            <!-- Filas inyectadas por JS -->
+          </tbody>
+        </table>
       </div>
-    {% endfor %}
-    <button class="bg-slate-800 text-white px-4 py-2 rounded">Guardar</button>
+
+      <div class="mt-4 flex justify-end">
+        <button type="submit" class="bg-slate-800 text-white px-6 py-2 rounded hover:bg-slate-900 transition">
+          Guardar todos los lotes
+        </button>
+      </div>
+    </div>
   </form>
 </div>
+
+<script>
+    let lotesArray = [];
+
+    function agregarLoteTemporal() {
+        // Obtenemos los elementos generados por Django (formato: id_nombrecampo)
+        const resourceSelect = document.getElementById('id_resource_type');
+        const quantityInput = document.getElementById('id_quantity_required');
+        const notesInput = document.getElementById('id_notes');
+        const isSupportInput = document.getElementById('id_is_support');
+
+        // Validación básica
+        if (!resourceSelect.value || !quantityInput.value) {
+            alert("Por favor, selecciona un recurso y una cantidad.");
+            return;
+        }
+
+        // Estructura del lote
+        const lote = {
+            resource_type: resourceSelect.value,
+            resource_name: resourceSelect.options[resourceSelect.selectedIndex].text,
+            quantity_required: quantityInput.value,
+            notes: notesInput ? notesInput.value : '',
+            is_support: isSupportInput ? isSupportInput.checked : false
+        };
+
+        // Actualizamos memoria y el input oculto para Django
+        lotesArray.push(lote);
+        document.getElementById('lotes_data').value = JSON.stringify(lotesArray);
+
+        // Renderizamos la nueva fila
+        const tbody = document.getElementById('lista-lotes-body');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="px-4 py-3 text-sm text-gray-900">${lote.resource_name}</td>
+            <td class="px-4 py-3 text-sm text-gray-900">${lote.quantity_required}</td>
+            <td class="px-4 py-3 text-sm text-gray-500">${lote.notes}</td>
+            <td class="px-4 py-3 text-sm text-gray-900">${lote.is_support ? 'Sí' : 'No'}</td>
+        `;
+        tbody.appendChild(tr);
+
+        // Hacemos visible la tabla y el botón final
+        document.getElementById('tabla-container').classList.remove('hidden');
+
+        // Limpiamos los campos visuales para permitir cargar el siguiente
+        resourceSelect.value = "";
+        quantityInput.value = "";
+        if (notesInput) notesInput.value = "";
+        if (isSupportInput) isSupportInput.checked = false;
+    }
+
+    function validarEnvioFinal() {
+        if (lotesArray.length === 0) {
+            alert("Debes agregar al menos un lote a la lista antes de guardar.");
+            return false; // Frena el envío
+        }
+        
+        return true; // Permite el envío a Django
+    }
+
+</script>
 {% endblock %}

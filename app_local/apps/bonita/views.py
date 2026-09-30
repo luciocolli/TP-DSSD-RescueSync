@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.decorators import role_required
-from apps.emergencies.models import Emergency
+from apps.emergencies.models import Emergency, EmergencyStatus
 from apps.offers.api import ConsolidatedOfferSerializer
 
 from .models import ProcessInstance
@@ -57,6 +57,13 @@ class OffersByEmergencyView(APIView):
             return Response({"detail": "Invalid token"}, status=status.HTTP_403_FORBIDDEN)
 
         emergency = get_object_or_404(Emergency, pk=emergency_id)
+
+        # Si Bonita nos está pidiendo las ofertas, significa que el timer expiró.
+        # Bloqueamos la emergencia para que no reciba más ofertas.
+        if emergency.status == EmergencyStatus.LOTS_PUBLISHED: 
+            emergency.status = EmergencyStatus.AWAITING_VALIDATION 
+            emergency.save(update_fields=["status"])
+            
         offers = emergency.lots.prefetch_related("offers__ong", "offers__consortium").all()
         # Flatten: one entry per offer (Bonita will join with its lot)
         flat = []

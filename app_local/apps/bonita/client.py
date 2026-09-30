@@ -156,3 +156,22 @@ class BonitaClient:
         if r.status_code not in (200, 204):
             raise BonitaError(f"Error al completar la tarea {task_id}: {r.status_code} {r.text}")
 
+
+    def get_current_user_id(self) -> str:
+        """Obtiene el ID interno del usuario actual (ej. walter.bates) desde la sesión."""
+        url = "/API/system/session/unusedid"
+        r = self._client.get(url, headers=self._headers())
+        if r.status_code != 200:
+            raise BonitaError(f"No se pudo obtener la sesión: {r.status_code}")
+        return str(r.json().get("user_id", ""))
+
+    def assign_task(self, task_id: str, user_id: str) -> None:
+        """Asigna (reclama) una tarea humana a un usuario específico."""
+        url = f"/API/bpm/humanTask/{task_id}"
+        payload = {"assigned_id": user_id}
+        
+        # Bonita usa PUT para actualizar la tarea
+        r = self._client.put(url, json=payload, headers=self._headers())
+        if r.status_code != 200:
+            raise BonitaError(f"Error al asignar la tarea {task_id}: {r.status_code} {r.text}")
+
