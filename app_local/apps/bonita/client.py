@@ -115,3 +115,44 @@ class BonitaClient:
         # Devolvemos el ID del primer resultado
         return str(procesos[0]["id"])
 
+
+    def get_pending_tasks(self, user_id: str = None) -> list[dict]:
+        """
+        Obtiene la lista de tareas humanas pendientes (estado 'ready').
+        Si se pasa un user_id (el ID numérico del usuario en Bonita), 
+        filtra solo las tareas asignadas a ese usuario.
+        """
+        url = "/API/bpm/humanTask?f=state=ready"
+        
+        # Si quieres filtrar por un usuario específico de Bonita
+        if user_id:
+            url += f"&f=assigned_id={user_id}"
+            
+        r = self._client.get(url, headers=self._headers())
+        
+        if r.status_code != 200:
+            raise BonitaError(f"Error al obtener tareas pendientes: {r.status_code} {r.text}")
+            
+        return r.json()
+
+    def execute_task(self, task_id: str, contract_data: dict = None) -> None:
+        """
+        Completa una tarea humana en Bonita para que el proceso avance.
+        `task_id`: El ID numérico de la tarea (se obtiene de get_pending_tasks).
+        `contract_data`: El diccionario con los datos del contrato de esa tarea específica.
+        """
+        url = f"/API/bpm/userTask/{task_id}/execution"
+        
+        # Si la tarea no tiene contrato en Bonita, se envía un JSON vacío
+        payload = contract_data or {}
+        
+        r = self._client.post(
+            url,
+            json=payload,
+            headers=self._headers()
+        )
+        
+        # Bonita suele devolver 204 (No Content) o 200 cuando la tarea se ejecuta con éxito
+        if r.status_code not in (200, 204):
+            raise BonitaError(f"Error al completar la tarea {task_id}: {r.status_code} {r.text}")
+
