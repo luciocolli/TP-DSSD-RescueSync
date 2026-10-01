@@ -7,10 +7,10 @@
     <div class="p-4">
       <div class="flex justify-between">
         <div>
-          <div class="font-semibold">Emergency #{{ c.emergency_id }} - {{ c.emergency.zone }}</div>
-          <div class="text-sm text-slate-600">case id {{ c.bonita_case_id|default:"(sin asignar)" }}</div>
+          <div class="font-semibold">Emergencia #{{ c.emergency_id }} - {{ c.emergency.zone }}</div>
+          <div class="text-sm text-slate-600">ID {{ c.bonita_case_id|default:"(sin asignar)" }}</div>
         </div>
-        <span class="text-xs px-2 py-1 bg-slate-200 rounded h-fit">{{ c.status }}</span>
+        <span class="text-xs px-2 py-1 bg-slate-200 rounded h-fit">{% if c.status == "started" %}Iniciado{% elif c.status == "completed" %}Completado{% elif c.status == "error" %}Error{% elif c.status == "cancelled" %}Cancelado{% else %}{{ c.status }}{% endif %}</span>
       </div>
       {% if c.last_error %}<p class="text-xs text-red-600 mt-1">{{ c.last_error }}</p>{% endif %}
     </div>
