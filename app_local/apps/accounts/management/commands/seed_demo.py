@@ -619,7 +619,7 @@ class Command(BaseCommand):
                     "severity": spec["severity"],
                     "status": spec["status"],
                     "description": (
-                        f"Emergencia de {spec['disaster_type']} ({spec['severity']}) "
+                        f"Emergencia de {spec['disaster_type']} "
                         f"en {spec['zone']}"
                     ),
                     "convocatoria_window_minutes": 60,

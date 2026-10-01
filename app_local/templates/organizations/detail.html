@@ -20,7 +20,7 @@
     <h2 class="font-semibold mb-2">Inventario</h2>
     <ul class="text-sm divide-y">
       {% for i in inventory %}
-        <li class="py-2">{{ i.resource_type }} - {{ i.available_quantity }} disponibles</li>
+        <li class="py-2">{{ i.resource_type|capfirst }} - {{ i.available_quantity }} disponibles</li>
       {% empty %}<li class="py-2 text-slate-500">Sin items.</li>{% endfor %}
     </ul>
   </div>
