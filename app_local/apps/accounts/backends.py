@@ -26,12 +26,8 @@ class BonitaAuthBackend(ModelBackend):
                 
                 bonita_role_name = ""
                 if memberships:
-                    # Traemos el nombre del rol principal
                     bonita_role_name = memberships[0].get("role_id", {}).get("name", "")
-
-                    #print(f"\n🔥 ATENCIÓN - EL ROL EXACTO DE BONITA ES: '{bonita_role_name}'\n")
                 
-                # Aca esta la magia: pasamos el rol de Bonita a minúsculas antes de buscarlo (.lower())
                 django_role = BONITA_ROLE_MAP.get(bonita_role_name.lower(), "auditor")
 
                 user, created = User.objects.update_or_create(
@@ -43,20 +39,18 @@ class BonitaAuthBackend(ModelBackend):
                 )
 
                 if not user.municipality:
-                    # Ajustá 'apps.locations.models' si tu modelo Municipality está en otra carpeta
-                    from apps.accounts.models import Municipality
+                    from apps.locations.models import Municipality # Ajustá tu ruta si es distinta
                     mun_default, _ = Municipality.objects.get_or_create(name="La Plata")
                     user.municipality = mun_default
                     user.save()
+
+                # --- NUEVO: Guardamos las credenciales en la sesión web del usuario ---
+                if request:
+                    request.session['bonita_username'] = username
+                    request.session['bonita_password'] = password
 
                 return user
 
         except Exception as exc:
             logger.warning(f"Fallo de autenticacion en Bonita para {username}: {exc}")
-            return None
-
-    def get_user(self, user_id):
-        try:
-            return User.objects.get(pk=user_id)
-        except User.DoesNotExist:
             return None

@@ -33,11 +33,16 @@ def emergency_create(request):
             emergency.save()
             # Kick off Bonita process (best-effort; never block UX)
             try:
-                # 1. Instanciamos el proceso
-                start_emergency_process(emergency)
+                # Recuperamos los datos del usuario logueado
+                b_user = request.session.get('bonita_username')
+                b_pass = request.session.get('bonita_password')
 
-                # 2. Auto-completamos la tarea del Operador al instante
-                advance_registration_task(emergency)
+                # 1. Instanciamos el proceso con el usuario real
+                start_emergency_process(emergency, username=b_user, password=b_pass)
+
+                # NOTA: Quité el advance_registration_task de acá porque en tu archivo 
+                # services.py ya lo estás llamando adentro de start_emergency_process.
+                # Así evitamos que se ejecute dos veces.
 
             except Exception as exc:  # noqa: BLE001 - Bonita is external
                 messages.warning(request, f"Bonita no respondio: {exc}")
@@ -85,8 +90,12 @@ def lot_create(request, emergency_id: int):
                     emergency.status = EmergencyStatus.LOTS_PUBLISHED
                     emergency.save(update_fields=["status", "updated_at"])
 
-                    # Bonita avanza una única vez con todos los lotes ya en la base
-                    advance_lot_publication(emergency)
+                    # Recuperamos los datos del usuario logueado (Coordinador)
+                    b_user = request.session.get('bonita_username')
+                    b_pass = request.session.get('bonita_password')
+
+                    # Bonita avanza con la identidad del coordinador
+                    advance_lot_publication(emergency, username=b_user, password=b_pass)
                 
                 messages.success(request, f"Se agregaron {lotes_guardados} lotes correctamente.")
                 return redirect(emergency.get_absolute_url())
