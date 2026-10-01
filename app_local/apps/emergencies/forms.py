@@ -7,6 +7,13 @@ class EmergencyForm(forms.ModelForm):
     class Meta:
         model = Emergency
         fields = ("disaster_type", "severity", "zone", "description", "convocatoria_window_minutes")
+        labels = {
+            "disaster_type": "Tipo de desastre",
+            "severity": "Severidad",
+            "zone": "Zona",
+            "description": "Descripción",
+            "convocatoria_window_minutes": "Ventana de convocatoria (minutos)",
+        }
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
         }
