@@ -47,7 +47,7 @@ class BonitaClient:
 
     # --- auth ----------------------------------------------------------
     def _login(self) -> None:
-        url = "/loginservice"
+        url = f"{self.base_url}/loginservice"
         # Bonita usa x-www-form-urlencoded para el login, por eso usamos 'data=' en vez de 'json='
         payload = {
             "username": self.username,
@@ -175,3 +175,31 @@ class BonitaClient:
         if r.status_code != 200:
             raise BonitaError(f"Error al asignar la tarea {task_id}: {r.status_code} {r.text}")
 
+    def get_user_memberships(self, user_id: str) -> list[dict]:
+        """Consulta los roles y grupos de un usuario en Bonita."""
+        # Se usa 'd=role_id' para que Bonita expanda los detalles del rol en la respuesta
+        url = f"/API/identity/membership?f=user_id={user_id}&d=role_id"
+        r = self._client.get(url, headers=self._headers())
+        if r.status_code == 200:
+            return r.json()
+        return []
+
+    def get_task_for_case_with_retries(self, case_id: str, task_name: str, retries: int = 4, delay: float = 1.0) -> str:
+        """
+        Busca una tarea pendiente específica para un caso.
+        Como Bonita tarda unos milisegundos en generarla, reintenta varias veces.
+        """
+        import time
+        url = f"/API/bpm/humanTask?f=caseId={case_id}&f=name={task_name}&f=state=ready"
+        
+        for attempt in range(retries):
+            r = self._client.get(url, headers=self._headers())
+            if r.status_code == 200:
+                tasks = r.json()
+                if tasks:
+                    return str(tasks[0]["id"])
+            
+            # Si no la encuentra, espera 'delay' segundos y vuelve a intentar
+            time.sleep(delay)
+            
+        raise BonitaError(f"No se encontro la tarea '{task_name}' para el caso {case_id}")

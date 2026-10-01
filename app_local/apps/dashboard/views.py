@@ -19,7 +19,7 @@ def _bucket_by_status(queryset, choices_enum):
     ]
 
 
-@role_required("auditor", "centro_coordinador")
+@role_required("auditor", "centro_coordinador", "representante_ong")
 def dashboard_home(request):
     emergencies_by_status = _bucket_by_status(Emergency.objects, EmergencyStatus)
     offers_by_status = _bucket_by_status(Offer.objects, OfferStatus)

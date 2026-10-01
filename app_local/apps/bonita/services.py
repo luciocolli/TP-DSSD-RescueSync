@@ -111,28 +111,21 @@ def advance_registration_task(emergency: Emergency) -> None:
             return
 
         with BonitaClient() as client:
-            # 1. Obtenemos todas las tareas listas/pendientes
-            tasks = client.get_pending_tasks()
-
-            # 2. Filtramos la tarea especifica de este caso
-            target_task = None
-            for task in tasks:
-                if (
-                    str(task.get("caseId")) == str(instance.bonita_case_id)
-                    and task.get("name") == "Registrar Emergencia"
-                ):
-                    target_task = task
-                    break
-
-            # 3. Si la encontramos, la asignamos y la ejecutamos
-            if target_task:
-                task_id = target_task["id"]
-                current_user_id = client.get_current_user_id()
+            try:
+                # 1 y 2. Buscamos la tarea con el método nuevo que tiene reintentos
+                task_id = client.get_task_for_case_with_retries(
+                    case_id=str(instance.bonita_case_id), 
+                    task_name="Registrar Emergencia"
+                )
                 
+                # 3. Buscamos el ID del usuario, asignamos y ejecutamos
+                current_user_id = client.get_current_user_id()
                 client.assign_task(task_id, current_user_id)
                 client.execute_task(task_id=task_id)
                 logger.info("Tarea de registro auto-completada en Bonita para emergency %s", emergency.pk)
-            else:
+                
+            except BonitaError:
+                # Si se acaban los reintentos y sigue sin aparecer
                 logger.warning(
                     "No se encontro la tarea 'Registrar Emergencia' para el caso %s",
                     instance.bonita_case_id,

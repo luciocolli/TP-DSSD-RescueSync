@@ -27,23 +27,6 @@
       {% if debug %}
         <details class="relative">
           <summary class="cursor-pointer list-none hover:text-slate-300 select-none">{{ user.username }}</summary>
-          <div class="absolute right-0 mt-1 w-72 bg-slate-900 rounded shadow-lg border border-slate-700 z-50 max-h-96 overflow-auto">
-            {% for role_label, role_users in available_users %}
-              {% if role_users %}
-                <div class="px-3 py-1 text-xs uppercase tracking-wide text-slate-400 border-b border-slate-700 bg-slate-800">{{ role_label }}</div>
-                {% for u in role_users %}
-                  <form method="post" action="{% url 'accounts:switch_user' u.id %}">
-                    {% csrf_token %}
-                    <button type="submit"
-                      class="w-full text-left px-3 py-2 text-sm hover:bg-slate-700 border-b border-slate-800
-                        {% if u.id == user.id %}bg-slate-700 text-slate-200{% endif %}">
-                      <span class="font-medium">{{ u.username }}</span>
-                    </button>
-                  </form>
-                {% endfor %}
-              {% endif %}
-            {% endfor %}
-          </div>
         </details>
       {% else %}
         <span>{{ user.username }}</span>

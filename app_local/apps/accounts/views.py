@@ -38,6 +38,10 @@ def post_login_redirect(request):
 
 def switch_user(request, user_id: int):
     """DEBUG-only: impersonate a user without a password. Hard-gated by DEBUG."""
+
+    # ANULADO PARA LA ENTREGA: Bloqueo forzado para usar solo Bonita
+    raise Http404("Función deshabilitada. Inicie sesión manualmente.")
+
     if not settings.DEBUG:
         raise Http404
     if request.method != "POST":

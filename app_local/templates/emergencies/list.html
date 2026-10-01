@@ -3,7 +3,7 @@
 {% block content %}
 <div class="flex justify-between items-center mb-4">
   <h1 class="text-2xl font-semibold">Emergencias</h1>
-  {% if is_operador %}
+  {% if request.user.role == 'operador_municipal' %}
     <a href="{% url 'emergencies:create' %}" class="bg-slate-800 text-white px-3 py-1.5 rounded text-sm">+ Nueva</a>
   {% endif %}
 </div>
