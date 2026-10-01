@@ -7,6 +7,13 @@ class OfferForm(forms.ModelForm):
     class Meta:
         model = Offer
         fields = ("lot", "ong", "consortium", "quantity_committed", "notes")
+        labels = {
+            "lot": "Lote",
+            "ong": "ONG",
+            "consortium": "Consorcio",
+            "quantity_committed": "Cantidad comprometida",
+            "notes": "Notas",
+        }
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 2}),
         }
