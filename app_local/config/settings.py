@@ -152,6 +152,6 @@ SPECTACULAR_SETTINGS = {
 BONITA_URL = env("BONITA_URL", default="http://localhost:8080/bonita")
 BONITA_USERNAME = env("BONITA_USERNAME", default="walter.bates")
 BONITA_PASSWORD = env("BONITA_PASSWORD", default="bpm")
-BONITA_PROCESS_ID = env("BONITA_PROCESS_ID", default="RescueSync_BPM")
+BONITA_PROCESS_ID = env("BONITA_PROCESS_ID", default="Proceso de Gestion de Emergencia RescueSync")
 BONITA_API_TOKEN = env("BONITA_API_TOKEN", default="local-internal-token-change-me")
 BONITA_TIMEOUT_SECONDS = env.int("BONITA_TIMEOUT_SECONDS", default=10)

@@ -102,8 +102,11 @@ class BonitaClient:
     def get_process_id_by_name(self, process_name: str) -> str:
         """Busca el proceso por nombre y devuelve su ID numérico interno."""
         # Buscamos el proceso por nombre y nos aseguramos de que esté habilitado
-        url = f"/API/bpm/process?s={process_name}&f=activationState=ENABLED"
-        r = self._client.get(url, headers=self._headers())
+        r = self._client.get(
+            "/API/bpm/process",
+            params={"s": process_name, "f": "activationState=ENABLED"},
+            headers=self._headers(),
+        )
         
         if r.status_code != 200:
             raise BonitaError(f"Error buscando proceso {process_name}: {r.status_code}")
