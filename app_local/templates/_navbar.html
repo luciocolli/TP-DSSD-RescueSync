@@ -1,40 +1,47 @@
-<nav class="bg-slate-800 text-white">
-  <div class="container mx-auto px-4 flex items-center gap-4 h-12">
+{% with app=request.resolver_match.app_name %}
+<nav class="relative bg-slate-800 text-white">
+  <div class="max-w-6xl mx-auto px-4 flex items-center gap-6 h-14">
     {% if is_auditor or is_coordinador %}
-      <a href="{% url 'dashboard:home' %}" class="font-bold">RescueSync</a>
+      <a href="{% url 'dashboard:home' %}" class="font-semibold tracking-tight">RescueSync</a>
     {% else %}
-      <span class="font-bold">RescueSync</span>
+      <span class="font-semibold tracking-tight">RescueSync</span>
     {% endif %}
-    
-    <div class="flex-1 flex items-center gap-3 text-sm">
-      {% if is_auditor or is_coordinador %}
-        <a href="{% url 'dashboard:home' %}" class="hover:underline">Dashboard</a>
-        {% endif %}
-        {% if is_coordinador or is_operador or is_auditor %}
-        <a href="{% url 'emergencies:list' %}" class="hover:underline">Emergencias</a>
-      {% endif %}
-      {% if is_representante_ong or is_coordinador or is_auditor %}
-        <a href="{% url 'offers:list' %}" class="hover:underline">Ofertas</a>
-        {% endif %}
-      {% if is_coordinador or is_auditor %}
-        <a href="{% url 'organizations:list' %}" class="hover:underline">ONGs</a>
-        <a href="{% url 'bonita:case_list' %}" class="hover:underline">Casos Bonita</a>
-      {% endif %}
-    </div>
 
-    <div class="text-sm flex items-center gap-3">
-      <span class="text-xs px-2 py-0.5 rounded bg-slate-700">{{ current_role }}</span>
-      {% if debug %}
-        <details class="relative">
-          <summary class="cursor-pointer list-none hover:text-slate-300 select-none">{{ user.username }}</summary>
-        </details>
-      {% else %}
-        <span>{{ user.username }}</span>
-      {% endif %}
-      <form method="post" action="{% url 'accounts:logout' %}" class="inline">
+    {# Escritorio #}
+    <div class="hidden md:flex flex-1 items-center gap-1 text-sm">
+      {% include "_navbar_links.html" with base="px-3 py-1.5 rounded-md transition-colors" %}
+    </div>
+    <div class="hidden md:flex items-center gap-3 text-sm">
+      <span class="text-xs px-2 py-0.5 rounded bg-slate-700 text-slate-200">{{ user.get_role_display }}</span>
+      <span class="text-slate-200">{{ user.username }}</span>
+      <form method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
-        <button class="text-red-300 hover:text-red-100">Salir</button>
+        <button class="text-red-300 hover:text-red-100 transition-colors">Salir</button>
       </form>
     </div>
+
+    {# Mobile #}
+    <details class="md:hidden ml-auto group">
+      <summary class="no-marker cursor-pointer select-none rounded-md p-2 hover:bg-slate-700" aria-label="Abrir menu">
+        <svg class="h-5 w-5 group-open:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <svg class="h-5 w-5 hidden group-open:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+      </summary>
+      <div class="absolute inset-x-0 top-14 z-20 bg-slate-800 border-t border-slate-700 px-4 py-3 shadow-lg">
+        <div class="flex flex-col gap-1 text-sm">
+          {% include "_navbar_links.html" with base="px-3 py-2 rounded-md" %}
+        </div>
+        <div class="mt-3 pt-3 border-t border-slate-700 flex items-center justify-between gap-3 text-sm">
+          <div class="min-w-0">
+            <div class="truncate">{{ user.username }}</div>
+            <div class="text-xs text-slate-400 truncate">{{ user.get_role_display }}</div>
+          </div>
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button class="text-red-300 hover:text-red-100">Salir</button>
+          </form>
+        </div>
+      </div>
+    </details>
   </div>
 </nav>
+{% endwith %}

@@ -1,1 +1,5 @@
 /* App-specific overrides. Tailwind via CDN covers the rest. */
+
+/* Menu mobile: ocultar el triangulo nativo de <summary>. */
+summary.no-marker { list-style: none; }
+summary.no-marker::-webkit-details-marker { display: none; }

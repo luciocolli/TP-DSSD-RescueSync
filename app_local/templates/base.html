@@ -6,29 +6,69 @@
   <title>{% block title %}RescueSync{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/htmx.org@2.0.3"></script>
+  <style type="text/tailwindcss">
+    @layer components {
+      /* Layout */
+      .card { @apply bg-white border border-slate-200 rounded-lg shadow-sm; }
+      .card-body { @apply p-4 sm:p-6; }
+      .card-title { @apply text-base font-semibold text-slate-900; }
+      .page-header { @apply flex flex-wrap items-center justify-between gap-3 mb-6; }
+      .page-title { @apply text-xl sm:text-2xl font-semibold text-slate-900; }
+      .empty-state { @apply px-4 py-10 text-center text-sm text-slate-500; }
+
+      /* Botones */
+      .btn { @apply inline-flex items-center justify-center gap-1 rounded-md px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-1; }
+      .btn-sm { @apply px-3 py-1.5; }
+      .btn-primary { @apply bg-slate-800 text-white hover:bg-slate-900; }
+      .btn-secondary { @apply bg-white text-slate-700 border border-slate-300 hover:bg-slate-50; }
+
+      /* Formularios */
+      .form-input { @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200; }
+      .form-checkbox { @apply h-4 w-4 rounded border-slate-300 accent-slate-800; }
+      .form-label { @apply block text-sm font-medium text-slate-700 mb-1; }
+      .form-help { @apply mt-1 text-xs text-slate-500; }
+      .form-error { @apply mt-1 text-xs text-red-600; }
+      .form-actions { @apply flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end; }
+
+      /* Datos */
+      .badge { @apply inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium; }
+      .badge-gray { @apply bg-slate-100 text-slate-700; }
+      .badge-blue { @apply bg-blue-50 text-blue-700; }
+      .badge-green { @apply bg-green-50 text-green-700; }
+      .badge-amber { @apply bg-amber-50 text-amber-800; }
+      .badge-red { @apply bg-red-50 text-red-700; }
+      .table-wrap { @apply overflow-x-auto; }
+      .table { @apply min-w-full text-sm divide-y divide-slate-200; }
+      .table th { @apply px-4 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500 bg-slate-50 whitespace-nowrap; }
+      .table td { @apply px-4 py-2.5 text-slate-700 align-top; }
+      .table tbody { @apply divide-y divide-slate-100; }
+      .list-row { @apply flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between; }
+      a.list-row { @apply transition-colors hover:bg-slate-50; }
+    }
+  </style>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col antialiased">
   {% if user.is_authenticated %}
     {% include "_navbar.html" %}
   {% endif %}
 
-  <main class="flex-1 container mx-auto px-4 py-6">
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
     {% if messages %}
-      <div class="mb-4 space-y-2">
+      <div class="mb-6 space-y-2">
         {% for m in messages %}
-          <div class="rounded px-3 py-2
-            {% if m.tags == 'success' %}bg-green-100 text-green-900
-            {% elif m.tags == 'warning' %}bg-yellow-100 text-yellow-900
-            {% elif m.tags == 'error' %}bg-red-100 text-red-900
-            {% else %}bg-blue-100 text-blue-900{% endif %}">{{ m }}</div>
+          <div class="rounded-md border px-4 py-3 text-sm
+            {% if m.tags == 'success' %}border-green-200 bg-green-50 text-green-800
+            {% elif m.tags == 'warning' %}border-amber-200 bg-amber-50 text-amber-800
+            {% elif m.tags == 'error' %}border-red-200 bg-red-50 text-red-800
+            {% else %}border-blue-200 bg-blue-50 text-blue-800{% endif %}">{{ m }}</div>
         {% endfor %}
       </div>
     {% endif %}
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="border-t border-slate-200 text-xs text-slate-500 py-3 text-center">
+  <footer class="border-t border-slate-200 text-xs text-slate-500 py-4 px-4 text-center">
     RescueSync - DSSD 2026 - Grupo 17
   </footer>
 </body>

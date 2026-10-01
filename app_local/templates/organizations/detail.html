@@ -1,27 +1,39 @@
 {% extends "base.html" %}
 {% block title %}{{ ong.name }}{% endblock %}
 {% block content %}
-<div class="bg-white rounded shadow p-6 mb-4">
-  <h1 class="text-xl font-semibold">{{ ong.name }}</h1>
-  <p class="text-sm text-slate-600">CUIT {{ ong.tax_id|default:"-" }}</p>
-  <p class="text-sm">{{ ong.contact_email }} - {{ ong.contact_phone }}</p>
+<div class="page-header">
+  <h1 class="page-title break-words">{{ ong.name }}</h1>
 </div>
 
-<div class="grid md:grid-cols-2 gap-4">
-  <div class="bg-white rounded shadow p-4">
-    <h2 class="font-semibold mb-2">Certificaciones</h2>
-    <ul class="text-sm divide-y">
+<div class="card card-body mb-6">
+  <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+    <div><dt class="text-slate-500">CUIT</dt><dd class="font-medium">{{ ong.tax_id|default:"-" }}</dd></div>
+    <div><dt class="text-slate-500">Email</dt><dd class="font-medium break-all">{{ ong.contact_email|default:"-" }}</dd></div>
+    <div><dt class="text-slate-500">Telefono</dt><dd class="font-medium">{{ ong.contact_phone|default:"-" }}</dd></div>
+  </dl>
+</div>
+
+<div class="grid gap-6 md:grid-cols-2">
+  <div class="card overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200"><h2 class="card-title">Certificaciones</h2></div>
+    <ul class="text-sm divide-y divide-slate-100">
       {% for c in certifications %}
-        <li class="py-2">{{ c.certification_type }} - {{ c.get_level_display }}</li>
-      {% empty %}<li class="py-2 text-slate-500">Sin certificaciones.</li>{% endfor %}
+        <li class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span>{{ c.certification_type }}</span>
+          <span class="badge badge-gray">{{ c.get_level_display }}</span>
+        </li>
+      {% empty %}<li class="empty-state">Sin certificaciones.</li>{% endfor %}
     </ul>
   </div>
-  <div class="bg-white rounded shadow p-4">
-    <h2 class="font-semibold mb-2">Inventario</h2>
-    <ul class="text-sm divide-y">
+  <div class="card overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200"><h2 class="card-title">Inventario</h2></div>
+    <ul class="text-sm divide-y divide-slate-100">
       {% for i in inventory %}
-        <li class="py-2">{{ i.resource_type|capfirst }} - {{ i.available_quantity }} disponibles</li>
-      {% empty %}<li class="py-2 text-slate-500">Sin items.</li>{% endfor %}
+        <li class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span>{{ i.resource_type|capfirst }}</span>
+          <span class="text-slate-500">{{ i.available_quantity }} disponibles</span>
+        </li>
+      {% empty %}<li class="empty-state">Sin items.</li>{% endfor %}
     </ul>
   </div>
 </div>

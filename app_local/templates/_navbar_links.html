@@ -1,0 +1,13 @@
+{% if is_auditor or is_coordinador %}
+  <a href="{% url 'dashboard:home' %}" class="{{ base }} {% if app == 'dashboard' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Dashboard</a>
+{% endif %}
+{% if is_coordinador or is_operador or is_auditor %}
+  <a href="{% url 'emergencies:list' %}" class="{{ base }} {% if app == 'emergencies' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Emergencias</a>
+{% endif %}
+{% if is_representante_ong or is_coordinador or is_auditor %}
+  <a href="{% url 'offers:list' %}" class="{{ base }} {% if app == 'offers' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Ofertas</a>
+{% endif %}
+{% if is_coordinador or is_auditor %}
+  <a href="{% url 'organizations:list' %}" class="{{ base }} {% if app == 'organizations' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">ONGs</a>
+  <a href="{% url 'bonita:case_list' %}" class="{{ base }} {% if app == 'bonita' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Casos Bonita</a>
+{% endif %}

@@ -1,19 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Registrarse{% endblock %}
 {% block content %}
-<div class="max-w-md mx-auto bg-white p-6 rounded shadow">
-  <h1 class="text-xl font-semibold mb-4">Crear cuenta</h1>
-  <form method="post" class="space-y-3">
-    {% csrf_token %}
-    {% for field in form %}
-      <div>
-        <label class="block text-sm font-medium">{{ field.label }}</label>
-        {{ field }}
-        {% if field.help_text %}<p class="text-xs text-slate-500 mt-1">{{ field.help_text|safe }}</p>{% endif %}
-        {% if field.errors %}<p class="text-red-600 text-xs mt-1">{{ field.errors|join:", " }}</p>{% endif %}
+<div class="min-h-[70vh] flex items-center justify-center">
+  <div class="w-full max-w-2xl">
+    <div class="text-center mb-6">
+      <div class="text-2xl font-semibold tracking-tight">RescueSync</div>
+      <p class="text-sm text-slate-500 mt-1">Crear cuenta</p>
+    </div>
+    <form method="post" class="card card-body space-y-6">
+      {% csrf_token %}
+      {% include "_form_errors.html" %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "_form_field.html" with field=form.username %}
+        {% include "_form_field.html" with field=form.email %}
+        {% include "_form_field.html" with field=form.role wide=True %}
+        {% include "_form_field.html" with field=form.municipality %}
+        {% include "_form_field.html" with field=form.ong %}
+        {% include "_form_field.html" with field=form.password1 %}
+        {% include "_form_field.html" with field=form.password2 %}
       </div>
-    {% endfor %}
-    <button class="w-full bg-slate-800 text-white py-2 rounded">Registrarme</button>
-  </form>
+      <button class="btn btn-primary w-full">Registrarme</button>
+    </form>
+    <p class="text-sm mt-4 text-center text-slate-600">
+      ¿Ya tenes cuenta? <a href="{% url 'accounts:login' %}" class="font-medium text-slate-900 underline">Iniciar sesion</a>
+    </p>
+  </div>
 </div>
 {% endblock %}

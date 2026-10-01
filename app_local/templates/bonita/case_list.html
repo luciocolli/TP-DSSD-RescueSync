@@ -1,21 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Casos Bonita{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-4">Casos de proceso (Bonita)</h1>
-<div class="bg-white rounded shadow divide-y">
+<div class="page-header">
+  <h1 class="page-title">Casos de proceso (Bonita)</h1>
+</div>
+
+<div class="card divide-y divide-slate-100 overflow-hidden">
   {% for c in cases %}
-    <div class="p-4">
-      <div class="flex justify-between">
-        <div>
-          <div class="font-semibold">Emergencia #{{ c.emergency_id }} - {{ c.emergency.zone }}</div>
-          <div class="text-sm text-slate-600">ID {{ c.bonita_case_id|default:"(sin asignar)" }}</div>
-        </div>
-        <span class="text-xs px-2 py-1 bg-slate-200 rounded h-fit">{% if c.status == "started" %}Iniciado{% elif c.status == "completed" %}Completado{% elif c.status == "error" %}Error{% elif c.status == "cancelled" %}Cancelado{% else %}{{ c.status }}{% endif %}</span>
+    <div class="list-row">
+      <div class="min-w-0">
+        <div class="font-medium text-slate-900 break-words">Emergencia #{{ c.emergency_id }} - {{ c.emergency.zone }}</div>
+        <div class="text-sm text-slate-500">ID de caso: {{ c.bonita_case_id|default:"(sin asignar)" }}</div>
+        {% if c.last_error %}<p class="mt-1 text-xs text-red-600 break-words">{{ c.last_error }}</p>{% endif %}
       </div>
-      {% if c.last_error %}<p class="text-xs text-red-600 mt-1">{{ c.last_error }}</p>{% endif %}
+      <div class="shrink-0">
+        {% if c.status == "started" %}{% include "_status_badge.html" with status=c.status label="Iniciado" %}
+        {% elif c.status == "completed" %}{% include "_status_badge.html" with status=c.status label="Completado" %}
+        {% elif c.status == "error" %}{% include "_status_badge.html" with status=c.status label="Error" %}
+        {% elif c.status == "cancelled" %}{% include "_status_badge.html" with status=c.status label="Cancelado" %}
+        {% else %}{% include "_status_badge.html" with status=c.status %}{% endif %}
+      </div>
     </div>
   {% empty %}
-    <p class="p-6 text-slate-500">Sin casos iniciados.</p>
+    <p class="empty-state">Sin casos iniciados.</p>
   {% endfor %}
 </div>
 {% endblock %}

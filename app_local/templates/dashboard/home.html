@@ -1,49 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-4">Dashboard auditor</h1>
+<div class="page-header">
+  <h1 class="page-title">Dashboard auditor</h1>
+</div>
 
-<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-  <div class="bg-white rounded shadow p-4">
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+  <div class="card p-4">
     <div class="text-sm text-slate-500">Emergencias</div>
-    <div class="text-3xl font-bold">{{ total_emergencies }}</div>
+    <div class="mt-1 text-2xl sm:text-3xl font-semibold">{{ total_emergencies }}</div>
   </div>
-  <div class="bg-white rounded shadow p-4">
+  <div class="card p-4">
     <div class="text-sm text-slate-500">Lotes</div>
-    <div class="text-3xl font-bold">{{ total_lots }}</div>
+    <div class="mt-1 text-2xl sm:text-3xl font-semibold">{{ total_lots }}</div>
   </div>
-  <div class="bg-white rounded shadow p-4">
+  <div class="card p-4">
     <div class="text-sm text-slate-500">Ofertas</div>
-    <div class="text-3xl font-bold">{{ total_offers }}</div>
+    <div class="mt-1 text-2xl sm:text-3xl font-semibold">{{ total_offers }}</div>
   </div>
-  <div class="bg-white rounded shadow p-4">
+  <div class="card p-4">
     <div class="text-sm text-slate-500">ONGs activas</div>
-    <div class="text-3xl font-bold">{{ total_ongs }}</div>
+    <div class="mt-1 text-2xl sm:text-3xl font-semibold">{{ total_ongs }}</div>
   </div>
 </div>
 
-<div class="grid md:grid-cols-2 gap-4">
-  <div class="bg-white rounded shadow p-4">
-    <h2 class="font-semibold mb-2">Emergencias por estado</h2>
-    <ul class="text-sm divide-y">
+<div class="grid gap-6 md:grid-cols-2">
+  <div class="card overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200"><h2 class="card-title">Emergencias por estado</h2></div>
+    <ul class="text-sm divide-y divide-slate-100">
       {% for row in emergencies_by_status %}
-        <li class="py-1 flex justify-between"><span>{{ row.status }}</span><span>{{ row.count }}</span></li>
-      {% empty %}<li class="py-1 text-slate-500">Sin datos.</li>{% endfor %}
+        <li class="px-4 py-2.5 flex justify-between gap-3"><span>{{ row.status }}</span><span class="font-medium">{{ row.count }}</span></li>
+      {% empty %}<li class="empty-state">Sin datos.</li>{% endfor %}
     </ul>
   </div>
-  <div class="bg-white rounded shadow p-4">
-    <h2 class="font-semibold mb-2">Ofertas por estado</h2>
-    <ul class="text-sm divide-y">
+  <div class="card overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200"><h2 class="card-title">Ofertas por estado</h2></div>
+    <ul class="text-sm divide-y divide-slate-100">
       {% for row in offers_by_status %}
-        <li class="py-1 flex justify-between"><span>{{ row.status }}</span><span>{{ row.count }}</span></li>
-      {% empty %}<li class="py-1 text-slate-500">Sin datos.</li>{% endfor %}
+        <li class="px-4 py-2.5 flex justify-between gap-3"><span>{{ row.status }}</span><span class="font-medium">{{ row.count }}</span></li>
+      {% empty %}<li class="empty-state">Sin datos.</li>{% endfor %}
     </ul>
   </div>
 </div>
 
-<div class="bg-white rounded shadow p-4 mt-4">
-  <h2 class="font-semibold mb-2">Trabajo en red</h2>
-  <p class="text-sm">
+<div class="card card-body mt-6">
+  <h2 class="card-title mb-1">Trabajo en red</h2>
+  <p class="text-sm text-slate-600">
     {{ consortium_offers }} ofertas via consorcio ({{ consortium_pct }}% del total).
   </p>
 </div>

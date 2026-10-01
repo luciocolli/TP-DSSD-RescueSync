@@ -1,9 +1,11 @@
 from django import forms
 
+from apps.accounts.forms import StyledMixin
+
 from .models import Emergency, Lot
 
 
-class EmergencyForm(forms.ModelForm):
+class EmergencyForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Emergency
         fields = ("disaster_type", "severity", "zone", "description", "convocatoria_window_minutes")
@@ -19,10 +21,16 @@ class EmergencyForm(forms.ModelForm):
         }
 
 
-class LotForm(forms.ModelForm):
+class LotForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Lot
         fields = ("resource_type", "quantity_required", "notes", "is_support")
+        labels = {
+            "resource_type": "Tipo de recurso",
+            "quantity_required": "Cantidad requerida",
+            "notes": "Notas",
+            "is_support": "Lote de apoyo",
+        }
 
     def __init__(self, *args, emergency=None, **kwargs):
         super().__init__(*args, **kwargs)

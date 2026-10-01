@@ -1,21 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Iniciar sesion{% endblock %}
 {% block content %}
-<div class="max-w-md mx-auto bg-white p-6 rounded shadow">
-  <h1 class="text-xl font-semibold mb-4">Iniciar sesion</h1>
-  <form method="post" class="space-y-3">
-    {% csrf_token %}
-    {% for field in form %}
-      <div>
-        <label class="block text-sm font-medium">{{ field.label }}</label>
-        {{ field }}
-        {% if field.errors %}<p class="text-red-600 text-xs mt-1">{{ field.errors|join:", " }}</p>{% endif %}
-      </div>
-    {% endfor %}
-    <button class="w-full bg-slate-800 text-white py-2 rounded">Entrar</button>
-  </form>
-  <p class="text-sm mt-4 text-slate-600">
-    <a href="{% url 'accounts:signup' %}" class="underline">Crear cuenta</a>
-  </p>
+<div class="min-h-[70vh] flex items-center justify-center">
+  <div class="w-full max-w-sm">
+    <div class="text-center mb-6">
+      <div class="text-2xl font-semibold tracking-tight">RescueSync</div>
+      <p class="text-sm text-slate-500 mt-1">Iniciar sesion</p>
+    </div>
+    <form method="post" class="card card-body space-y-4">
+      {% csrf_token %}
+      {% include "_form_errors.html" %}
+      {% for field in form %}
+        {% include "_form_field.html" with field=field %}
+      {% endfor %}
+      <button class="btn btn-primary w-full">Entrar</button>
+    </form>
+    <!-- <p class="text-sm mt-4 text-center text-slate-600">
+      ¿No tenes cuenta? <a href="{% url 'accounts:signup' %}" class="font-medium text-slate-900 underline">Crear cuenta</a>
+    </p> -->
+  </div>
 </div>
 {% endblock %}

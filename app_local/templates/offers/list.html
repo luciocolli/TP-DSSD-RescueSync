@@ -1,31 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Ofertas{% endblock %}
 {% block content %}
-<div class="flex justify-between items-center mb-4">
-  <h1 class="text-2xl font-semibold">Ofertas</h1>
+<div class="page-header">
+  <h1 class="page-title">Ofertas</h1>
   {% if is_representante_ong %}
-    <a href="{% url 'offers:create' %}" class="bg-slate-800 text-white px-3 py-1.5 rounded text-sm">+ Nueva</a>
+    <a href="{% url 'offers:create' %}" class="btn btn-primary">+ Nueva</a>
   {% endif %}
 </div>
-<div class="bg-white rounded shadow divide-y">
+
+<div class="card divide-y divide-slate-100 overflow-hidden">
   {% for o in offers %}
-    <a href="{% url 'offers:detail' o.pk %}" class="block p-4 hover:bg-slate-50">
-      <div class="flex justify-between">
-        <div>
-          <div class="font-semibold">
-            {% firstof o.ong.name o.consortium.name %}
-            <span class="text-xs text-slate-500">v{{ o.version }}</span>
-          </div>
-          <div class="text-sm text-slate-600">
-            {{ o.lot.get_resource_type_display }} x{{ o.quantity_committed }}
-            - {{ o.lot.emergency.zone }}
-          </div>
+    <a href="{% url 'offers:detail' o.pk %}" class="list-row">
+      <div class="min-w-0">
+        <div class="font-medium text-slate-900 break-words">
+          {% firstof o.ong.name o.consortium.name %}
+          <span class="ml-1 text-xs font-normal text-slate-400">v{{ o.version }}</span>
         </div>
-        <span class="text-xs px-2 py-1 bg-slate-200 rounded h-fit">{{ o.get_status_display }}</span>
+        <div class="text-sm text-slate-500 break-words">
+          {{ o.lot.get_resource_type_display }} x{{ o.quantity_committed }} - {{ o.lot.emergency.zone }}
+        </div>
+      </div>
+      <div class="shrink-0">
+        {% include "_status_badge.html" with status=o.status label=o.get_status_display %}
       </div>
     </a>
   {% empty %}
-    <p class="p-6 text-slate-500">Sin ofertas.</p>
+    <p class="empty-state">Sin ofertas.</p>
   {% endfor %}
 </div>
 {% endblock %}

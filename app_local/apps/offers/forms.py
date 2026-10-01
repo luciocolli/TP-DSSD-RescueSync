@@ -1,9 +1,11 @@
 from django import forms
 
+from apps.accounts.forms import StyledMixin
+
 from .models import Offer
 
 
-class OfferForm(forms.ModelForm):
+class OfferForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Offer
         fields = ("lot", "ong", "consortium", "quantity_committed", "notes")
