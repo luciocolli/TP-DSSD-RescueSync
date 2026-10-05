@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from .rbac import ROLE_CHOICES
@@ -39,12 +40,12 @@ class User(AbstractUser):
         related_name="operators",
         help_text="Solo para operadores municipales.",
     )
-    ong = models.ForeignKey(
+    ong = models.OneToOneField(
         "organizations.ONG",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="representatives",
+        related_name="representative",
         help_text="Solo para representantes de ONG.",
     )
 
@@ -55,6 +56,13 @@ class User(AbstractUser):
     def __str__(self) -> str:
         full = self.get_full_name() or self.username
         return f"{full} [{self.get_role_display()}]"
+
+    def clean(self):
+        super().clean()
+        if self.role == "representante_ong" and not self.ong_id:
+            raise ValidationError(
+                {"ong": "Los representantes de ONG deben tener una ONG asignada."}
+            )
 
     # convenience
     @property
