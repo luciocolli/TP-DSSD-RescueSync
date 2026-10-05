@@ -33,6 +33,12 @@ _RealHttpxClient = httpx.Client
 
 
 @pytest.fixture(autouse=True)
+def fast_password_hasher(settings):
+    """Cheap hashing: the suite creates many users and PBKDF2 dominates the runtime."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+@pytest.fixture(autouse=True)
 def no_sleep(monkeypatch):
     """Never sleep in tests (Bonita retries and polling). Returns the list of requested delays."""
     calls: list[float] = []

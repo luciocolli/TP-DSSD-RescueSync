@@ -209,3 +209,60 @@ def test_only_one_representative_per_ong(ongs, rep_alfa):
     assert "ong" in exc.value.message_dict
     with pytest.raises(IntegrityError), transaction.atomic():
         User.objects.create_user(username="dup2", password="x", role=ROLE_ONG, ong=ongs["Alfa"])
+
+
+# ---- list visibility and submitted_at ----
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role_fixture", ["coordinador", "auditor"])
+def test_list_shows_all_offers_to_coordinador_and_auditor(
+    request, client_as, role_fixture, rep_alfa, rep_beta, ongs, lot
+):
+    first = Offer.objects.create(
+        lot=lot, ong=ongs["Alfa"], quantity_committed=1, submitted_by=rep_alfa
+    )
+    second = Offer.objects.create(
+        lot=lot, ong=ongs["Beta"], quantity_committed=2, submitted_by=rep_beta
+    )
+    user = request.getfixturevalue(role_fixture)
+    offers = client_as(user).get(reverse("offers:list")).context["offers"]
+    assert set(offers) == {first, second}
+
+
+@pytest.mark.django_db
+def test_list_is_empty_for_representative_without_ong(client_as, make_user, offer):
+    orphan = make_user(ROLE_ONG, username="orphan2")
+    offers = client_as(orphan).get(reverse("offers:list")).context["offers"]
+    assert list(offers) == []
+
+
+@pytest.mark.django_db
+def test_list_forbidden_for_operador(client_as, operador):
+    assert client_as(operador).get(reverse("offers:list")).status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role_fixture", ["coordinador", "auditor"])
+def test_detail_open_to_coordinador_and_auditor(request, client_as, role_fixture, offer):
+    user = request.getfixturevalue(role_fixture)
+    assert client_as(user).get(reverse("offers:detail", args=[offer.pk])).status_code == 200
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role_fixture", ["coordinador", "auditor"])
+def test_create_and_edit_forbidden_for_non_representatives(request, client_as, role_fixture, offer):
+    client = client_as(request.getfixturevalue(role_fixture))
+    assert client.get(reverse("offers:create")).status_code == 403
+    assert client.get(reverse("offers:edit", args=[offer.pk])).status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG: offer_create sets status=SUBMITTED but never sets submitted_at",
+)
+def test_create_sets_submitted_at(client, rep_alfa, lot):
+    client.force_login(rep_alfa)
+    client.post(reverse("offers:create"), _post_data(lot))
+    assert Offer.objects.get().submitted_at is not None
