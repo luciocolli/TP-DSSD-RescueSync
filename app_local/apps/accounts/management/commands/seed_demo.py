@@ -21,6 +21,7 @@ import datetime as dt
 from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
@@ -30,13 +31,8 @@ from apps.accounts.rbac import ROLE_AUDITOR, ensure_rbac_groups
 from apps.bonita.models import ProcessInstance
 from apps.bonita.services import start_emergency_process
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
-from apps.offers.models import (
-    Consortium,
-    ConsortiumMember,
-    Offer,
-    OfferStatus,
-    OfferVersion,
-)
+from apps.geo.models import Locality
+from apps.offers.models import Offer, OfferStatus, OfferVersion
 from apps.organizations.models import ONG, Certification, InventoryItem
 
 User = get_user_model()
@@ -228,24 +224,22 @@ INVENTORY: list[tuple[str, str, int]] = [
     ("30-45678901-2", "enfermeros", 10),
 ]
 
-# Each consortium: lead ONG + members with share split.
-CONSORTIUMS: list[dict[str, Any]] = [
-    {
-        "name": "Consorcio Buenos Aires Solidaria",
-        "lead_tax_id": "30-12345678-9",
-        "members": [("30-23456789-0", 60), ("30-34567890-1", 40)],
+# Offers can be tagged with partner ONGs. Each group: owner ONG + partner ONGs.
+PARTNER_GROUPS: dict[str, dict[str, Any]] = {
+    "Consorcio Buenos Aires Solidaria": {
+        "owner_tax_id": "30-12345678-9",
+        "partner_tax_ids": ["30-23456789-0", "30-34567890-1"],
     },
-    {
-        "name": "Consorcio Delta",
-        "lead_tax_id": "30-45678901-2",
-        "members": [("30-12345678-9", 50), ("30-23456789-0", 50)],
+    "Consorcio Delta": {
+        "owner_tax_id": "30-45678901-2",
+        "partner_tax_ids": ["30-12345678-9", "30-23456789-0"],
     },
-]
+}
 
 # Emergencies cover all statuses that the dashboard buckets render meaningfully.
 EMERGENCIES: list[dict[str, Any]] = [
     {
-        "zone": "Barrio Tolosa, La Plata",
+        "locality": ("Buenos Aires", "Tolosa"),
         "disaster_type": "inundacion",
         "severity": "high",
         "status": EmergencyStatus.REGISTERED,
@@ -253,7 +247,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "municipality_name": "Municipalidad de La Plata",
     },
     {
-        "zone": "Casco Urbano, Quilmes",
+        "locality": ("Buenos Aires", "Quilmes"),
         "disaster_type": "incendio",
         "severity": "critical",
         "status": EmergencyStatus.LOTS_PUBLISHED,
@@ -261,7 +255,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "municipality_name": "Municipalidad de Quilmes",
     },
     {
-        "zone": "Cuenca Arroyo Pergamino",
+        "locality": ("Buenos Aires", "Pergamino"),
         "disaster_type": "terremoto",
         "severity": "high",
         "status": EmergencyStatus.AWAITING_VALIDATION,
@@ -269,7 +263,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "municipality_name": "Municipalidad de Pergamino",
     },
     {
-        "zone": "Los Hornos, La Plata",
+        "locality": ("Buenos Aires", "Los Hornos"),
         "disaster_type": "inundacion",
         "severity": "medium",
         "status": EmergencyStatus.ADJUDICATED,
@@ -277,7 +271,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "municipality_name": "Municipalidad de La Plata",
     },
     {
-        "zone": "Bernal Este, Quilmes",
+        "locality": ("Buenos Aires", "Bernal"),
         "disaster_type": "incendio",
         "severity": "low",
         "status": EmergencyStatus.CLOSED,
@@ -286,26 +280,34 @@ EMERGENCIES: list[dict[str, Any]] = [
     },
 ]
 
-# Lots: (emergency_index_in_EMERGENCIES, resource_type, quantity_required, notes, is_support)
-LOTS: list[tuple[int, str, int, str, bool]] = [
+
+def _emergency_description(spec: dict[str, Any]) -> str:
+    """Stable description used as the seed natural key (and for --reset)."""
+    province, locality = spec["locality"]
+    return f"Emergencia de {spec['disaster_type']} en {locality}, {province}"
+
+
+# Lots: (emergency_index_in_EMERGENCIES, resource_type, quantity_required, notes)
+LOTS: list[tuple[int, str, int, str]] = [
     # E2 (lots_published)
-    (1, "alimentos", 1000, "Raciones para 48h", False),
-    (1, "agua", 5000, "Agua embotellada", False),
-    (1, "mantas", 200, "Pernocte en centros de evacuacion", False),
+    (1, "alimentos", 1000, "Raciones para 48h"),
+    (1, "agua", 5000, "Agua embotellada"),
+    (1, "mantas", 200, "Pernocte en centros de evacuacion"),
     # E3 (awaiting_validation)
-    (2, "medicamentos", 500, "Antibioticos y analgesicos", False),
-    (2, "medicos", 50, "Apoyo a hospital regional", True),
+    (2, "medicamentos", 500, "Antibioticos y analgesicos"),
+    (2, "medicos", 50, "Apoyo a hospital regional"),
     # E4 (adjudicated)
-    (3, "alimentos", 2000, "Raciones secas", False),
-    (3, "agua", 10000, "Agua para una semana", False),
-    (3, "mantas", 500, "Cobertura para damnificados", False),
-    (3, "enfermeros", 100, "Turnos rotativos", False),
+    (3, "alimentos", 2000, "Raciones secas"),
+    (3, "agua", 10000, "Agua para una semana"),
+    (3, "mantas", 500, "Cobertura para damnificados"),
+    (3, "enfermeros", 100, "Turnos rotativos"),
     # E5 (closed)
-    (4, "alimentos", 300, "Reposicion post-incendio", False),
+    (4, "alimentos", 300, "Reposicion post-incendio"),
 ]
 
 # Offers: (lot_index_in_LOTS, provider_tuple, quantity_committed, status, submitted_by_username, notes)
-# provider_tuple is ("ong", tax_id) or ("consortium", consortium_name).
+# provider_tuple is ("ong", tax_id) or ("consortium", partner group name): the group owner
+# ONG creates the offer and the group partners are tagged as partner_ongs.
 # submitted_by_username must be a representante_ong that owns the lead ONG
 # (for consortium offers, the lead's rep is the natural submitter).
 OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
@@ -447,6 +449,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         with transaction.atomic():
             ensure_rbac_groups()
+            if not Locality.objects.exists():
+                call_command("load_georef", stdout=self.stdout)
             self.stdout.write(self.style.SUCCESS("RBAC groups ensured (idempotent)."))
 
             if options["reset"]:
@@ -457,10 +461,9 @@ class Command(BaseCommand):
             users = self._seed_users(municipalities, ongs)
             self._seed_certifications(ongs)
             self._seed_inventory(ongs)
-            consortiums = self._seed_consortiums(ongs)
             emergencies = self._seed_emergencies(users, municipalities)
             lots = self._seed_lots(emergencies)
-            offers = self._seed_offers(lots, ongs, consortiums, users)
+            offers = self._seed_offers(lots, ongs, users)
             self._seed_offer_versions(offers, users)
             self._seed_process_instances(emergencies)
 
@@ -475,20 +478,18 @@ class Command(BaseCommand):
         """
         self.stdout.write(self.style.WARNING("--reset: wiping seed-owned data..."))
 
-        emergency_zones = [e["zone"] for e in EMERGENCIES]
+        descriptions = [_emergency_description(e) for e in EMERGENCIES]
         ong_tax_ids = [o["tax_id"] for o in ONGS]
-        consortium_names = [c["name"] for c in CONSORTIUMS]
         usernames = [u["username"] for u in DEMO_USERS]
         muni_names = [m["name"] for m in MUNICIPALITIES]
 
-        ProcessInstance.objects.all().delete()
-        OfferVersion.objects.filter(offer__lot__emergency__zone__in=emergency_zones).delete()
-        Offer.objects.filter(lot__emergency__zone__in=emergency_zones).delete()
-        Lot.objects.filter(emergency__zone__in=emergency_zones).delete()
-        Emergency.objects.filter(zone__in=emergency_zones).delete()
-
-        ConsortiumMember.objects.filter(consortium__name__in=consortium_names).delete()
-        Consortium.objects.filter(name__in=consortium_names).delete()
+        seed_emergencies = Emergency.objects.filter(description__in=descriptions)
+        ProcessInstance.objects.filter(emergency__in=seed_emergencies).delete()
+        seed_offers = Offer.objects.filter(lot__emergency__in=seed_emergencies)
+        OfferVersion.objects.filter(offer__in=seed_offers).delete()
+        seed_offers.delete()
+        Lot.objects.filter(emergency__in=seed_emergencies).delete()
+        seed_emergencies.delete()
 
         InventoryItem.objects.filter(ong__tax_id__in=ong_tax_ids).delete()
         Certification.objects.filter(ong__tax_id__in=ong_tax_ids).delete()
@@ -589,39 +590,24 @@ class Command(BaseCommand):
             )
             self._log("InventoryItem", obj, created)
 
-    def _seed_consortiums(self, ongs) -> dict[str, Consortium]:
-        out: dict[str, Consortium] = {}
-        for spec in CONSORTIUMS:
-            consortium, created = Consortium.objects.get_or_create(
-                name=spec["name"],
-                defaults={"lead_ong": ongs[spec["lead_tax_id"]]},
-            )
-            self._log("Consortium", consortium, created)
-            for member_tax_id, share in spec["members"]:
-                cm, cm_created = ConsortiumMember.objects.get_or_create(
-                    consortium=consortium,
-                    ong=ongs[member_tax_id],
-                    defaults={"share_percent": share},
-                )
-                self._log("ConsortiumMember", cm, cm_created)
-            out[spec["name"]] = consortium
-        return out
-
     def _seed_emergencies(self, users, municipalities) -> list[Emergency]:
         out: list[Emergency] = []
         for spec in EMERGENCIES:
+            province_name, locality_name = spec["locality"]
+            locality = Locality.objects.filter(
+                name=locality_name, province__name=province_name
+            ).first()
+            if locality is None:
+                raise RuntimeError(f"Locality not found in Georef data: {spec['locality']}")
             obj, created = Emergency.objects.get_or_create(
-                zone=spec["zone"],
+                description=_emergency_description(spec),
                 operator=users[spec["operator_username"]],
                 defaults={
                     "municipality": municipalities[spec["municipality_name"]],
+                    "locality": locality,
                     "disaster_type": spec["disaster_type"],
                     "severity": spec["severity"],
                     "status": spec["status"],
-                    "description": (
-                        f"Emergencia de {spec['disaster_type']} "
-                        f"en {spec['zone']}"
-                    ),
                     "convocatoria_window_minutes": 60,
                 },
             )
@@ -631,7 +617,7 @@ class Command(BaseCommand):
 
     def _seed_lots(self, emergencies) -> list[Lot]:
         out: list[Lot] = []
-        for em_idx, resource_type, qty, notes, is_support in LOTS:
+        for em_idx, resource_type, qty, notes in LOTS:
             em = emergencies[em_idx]
             lot, created = Lot.objects.get_or_create(
                 emergency=em,
@@ -639,46 +625,46 @@ class Command(BaseCommand):
                 defaults={
                     "quantity_required": qty,
                     "notes": notes,
-                    "is_support": is_support,
                 },
             )
             out.append(lot)
             self._log("Lot", lot, created)
         return out
 
-    def _seed_offers(self, lots, ongs, consortiums, users) -> list[Offer]:
+    def _seed_offers(self, lots, ongs, users) -> list[Offer]:
         out: list[Offer] = []
         for lot_idx, (provider_kind, provider_key), qty, status, submitter, notes in OFFERS:
             lot = lots[lot_idx]
-            ong = ongs[provider_key] if provider_kind == "ong" else None
-            consortium = consortiums[provider_key] if provider_kind == "consortium" else None
+            if provider_kind == "ong":
+                ong = ongs[provider_key]
+                partners = []
+            else:
+                group = PARTNER_GROUPS[provider_key]
+                ong = ongs[group["owner_tax_id"]]
+                partners = [ongs[tax_id] for tax_id in group["partner_tax_ids"]]
 
-            existing = Offer.objects.filter(
+            obj = Offer.objects.filter(
                 lot=lot,
                 ong=ong,
-                consortium=consortium,
                 quantity_committed=qty,
                 status=status,
                 submitted_by=users[submitter],
                 notes=notes,
             ).first()
-            if existing is not None:
-                out.append(existing)
-                self._log("Offer", existing, False)
-                continue
-
-            obj = Offer.objects.create(
-                lot=lot,
-                ong=ong,
-                consortium=consortium,
-                quantity_committed=qty,
-                status=status,
-                notes=notes,
-                submitted_by=users[submitter],
-                submitted_at=timezone.now() if status != OfferStatus.DRAFT else None,
-            )
+            created = obj is None
+            if created:
+                obj = Offer.objects.create(
+                    lot=lot,
+                    ong=ong,
+                    quantity_committed=qty,
+                    status=status,
+                    notes=notes,
+                    submitted_by=users[submitter],
+                    submitted_at=timezone.now() if status != OfferStatus.DRAFT else None,
+                )
+            obj.partner_ongs.set(partners)
             out.append(obj)
-            self._log("Offer", obj, True)
+            self._log("Offer", obj, created)
         return out
 
     def _seed_offer_versions(self, offers, users) -> None:
@@ -710,7 +696,6 @@ class Command(BaseCommand):
             ("Users", User.objects.all()),
             ("Certifications", Certification.objects.all()),
             ("InventoryItems", InventoryItem.objects.all()),
-            ("Consortiums", Consortium.objects.all()),
             ("Emergencies", Emergency.objects.all()),
             ("Lots", Lot.objects.all()),
             ("Offers", Offer.objects.all()),
