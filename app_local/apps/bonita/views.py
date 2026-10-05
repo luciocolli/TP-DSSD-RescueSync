@@ -60,11 +60,11 @@ class OffersByEmergencyView(APIView):
 
         # Si Bonita nos está pidiendo las ofertas, significa que el timer expiró.
         # Bloqueamos la emergencia para que no reciba más ofertas.
-        if emergency.status == EmergencyStatus.LOTS_PUBLISHED: 
-            emergency.status = EmergencyStatus.AWAITING_VALIDATION 
+        if emergency.status == EmergencyStatus.LOTS_PUBLISHED:
+            emergency.status = EmergencyStatus.AWAITING_VALIDATION
             emergency.save(update_fields=["status"])
-            
-        offers = emergency.lots.prefetch_related("offers__ong", "offers__consortium").all()
+
+        offers = emergency.lots.prefetch_related("offers__ong", "offers__partner_ongs").all()
         # Flatten: one entry per offer (Bonita will join with its lot)
         flat = []
         for lot in offers:
@@ -83,5 +83,7 @@ class OffersByEmergencyView(APIView):
 
 @role_required("centro_coordinador", "auditor")
 def case_list(request):
-    cases = ProcessInstance.objects.select_related("emergency__municipality").all()
+    cases = ProcessInstance.objects.select_related(
+        "emergency__municipality", "emergency__locality__province"
+    ).all()
     return render(request, "bonita/case_list.html", {"cases": cases})

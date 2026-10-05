@@ -1,4 +1,4 @@
-"""Offer + OfferVersion + Consortium.
+"""Offer + OfferVersion.
 
 The spec mandates trazabilidad de cambios sobre las ofertas dentro de la
 ventana de convocatoria. OfferVersion guarda cada edicion como snapshot.
@@ -20,64 +20,19 @@ class OfferStatus(models.TextChoices):
     WITHDRAWN = "withdrawn", "Retirada"
 
 
-class Consortium(models.Model):
-    """Asociacion de ONGs para ofertar en conjunto."""
-
-    name = models.CharField(max_length=180)
-    lead_ong = models.ForeignKey(
-        "organizations.ONG",
-        on_delete=models.PROTECT,
-        related_name="consortiums_lead",
-    )
-    members = models.ManyToManyField(
-        "organizations.ONG",
-        through="ConsortiumMember",
-        related_name="consortiums",
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-        verbose_name = "Consorcio"
-        verbose_name_plural = "Consorcios"
-
-    def __str__(self) -> str:
-        return self.name
-
-
-class ConsortiumMember(models.Model):
-    consortium = models.ForeignKey(Consortium, on_delete=models.CASCADE, related_name="memberships")
-    ong = models.ForeignKey(
-        "organizations.ONG", on_delete=models.CASCADE, related_name="memberships"
-    )
-    share_percent = models.PositiveIntegerField(default=100)
-    joined_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        unique_together = [("consortium", "ong")]
-        verbose_name = "Miembro de consorcio"
-        verbose_name_plural = "Miembros de consorcio"
-
-    def __str__(self) -> str:
-        return f"{self.ong.name} en {self.consortium.name} ({self.share_percent}%)"
-
-
 class Offer(models.Model):
     lot = models.ForeignKey("emergencies.Lot", on_delete=models.CASCADE, related_name="offers")
     ong = models.ForeignKey(
         "organizations.ONG",
         on_delete=models.PROTECT,
         related_name="offers",
-        null=True,
-        blank=True,
-        help_text="Nulo si la oferta es de un consorcio.",
+        help_text="ONG que crea la oferta (la del usuario que la carga).",
     )
-    consortium = models.ForeignKey(
-        Consortium,
-        on_delete=models.PROTECT,
-        related_name="offers",
-        null=True,
+    partner_ongs = models.ManyToManyField(
+        "organizations.ONG",
         blank=True,
+        related_name="partner_offers",
+        help_text="Otras ONGs que participan en la oferta (consorcio).",
     )
     quantity_committed = models.PositiveIntegerField()
     notes = models.CharField(max_length=200, blank=True)
@@ -100,16 +55,9 @@ class Offer(models.Model):
         ordering = ["-updated_at"]
         verbose_name = "Oferta"
         verbose_name_plural = "Ofertas"
-        constraints = [
-            models.CheckConstraint(
-                condition=models.Q(ong__isnull=False) | models.Q(consortium__isnull=False),
-                name="offer_has_ong_or_consortium",
-            ),
-        ]
 
     def __str__(self) -> str:
-        provider = self.ong or self.consortium
-        return f"Oferta #{self.pk} {provider} -> {self.lot}"
+        return f"Oferta #{self.pk} {self.ong} -> {self.lot}"
 
     def get_absolute_url(self) -> str:
         return reverse("offers:detail", kwargs={"pk": self.pk})
@@ -120,6 +68,9 @@ class Offer(models.Model):
             "notes": self.notes,
             "status": self.status,
             "version": self.version,
+            "partner_ong_ids": sorted(self.partner_ongs.values_list("pk", flat=True))
+            if self.pk
+            else [],
         }
 
 

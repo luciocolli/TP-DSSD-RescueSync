@@ -20,6 +20,14 @@
   </div>
 </div>
 
+<div class="card card-body mb-6 text-sm text-slate-700">
+  <div><span class="text-slate-500">ONG:</span> <span class="font-medium">{{ offer.ong.name }}</span></div>
+  <div>
+    <span class="text-slate-500">Organizaciones participantes:</span>
+    {% for p in offer.partner_ongs.all %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% empty %}ninguna{% endfor %}
+  </div>
+</div>
+
 {% if offer.notes %}
   <div class="card card-body mb-6">
     <p class="text-sm text-slate-700 whitespace-pre-line break-words">{{ offer.notes }}</p>

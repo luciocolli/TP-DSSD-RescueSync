@@ -27,8 +27,10 @@ def dashboard_home(request):
     total_ongs = ONG.objects.filter(is_active=True).count()
     total_offers = Offer.objects.count()
     total_lots = Lot.objects.count()
-    consortium_offers = Offer.objects.filter(consortium__isnull=False).count()
-    consortium_pct = round(100 * consortium_offers / total_offers, 1) if total_offers else 0
+    offers_with_partners = Offer.objects.filter(partner_ongs__isnull=False).distinct().count()
+    offers_with_partners_pct = (
+        round(100 * offers_with_partners / total_offers, 1) if total_offers else 0
+    )
 
     context = {
         "emergencies_by_status": emergencies_by_status,
@@ -37,7 +39,7 @@ def dashboard_home(request):
         "total_ongs": total_ongs,
         "total_offers": total_offers,
         "total_lots": total_lots,
-        "consortium_offers": consortium_offers,
-        "consortium_pct": consortium_pct,
+        "offers_with_partners": offers_with_partners,
+        "offers_with_partners_pct": offers_with_partners_pct,
     }
     return render(request, "dashboard/home.html", context)

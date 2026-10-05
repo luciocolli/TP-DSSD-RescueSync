@@ -1,17 +1,6 @@
 from django.contrib import admin
 
-from .models import Consortium, ConsortiumMember, Offer, OfferVersion
-
-
-@admin.register(Consortium)
-class ConsortiumAdmin(admin.ModelAdmin):
-    list_display = ("name", "lead_ong", "created_at")
-    search_fields = ("name", "lead_ong__name")
-
-
-@admin.register(ConsortiumMember)
-class ConsortiumMemberAdmin(admin.ModelAdmin):
-    list_display = ("consortium", "ong", "share_percent")
+from .models import Offer, OfferVersion
 
 
 class OfferVersionInline(admin.TabularInline):
@@ -22,7 +11,8 @@ class OfferVersionInline(admin.TabularInline):
 
 @admin.register(Offer)
 class OfferAdmin(admin.ModelAdmin):
-    list_display = ("id", "lot", "ong", "consortium", "quantity_committed", "status", "version")
+    list_display = ("id", "lot", "ong", "quantity_committed", "status", "version")
     list_filter = ("status",)
-    search_fields = ("ong__name", "consortium__name", "lot__emergency__zone")
+    search_fields = ("ong__name", "partner_ongs__name", "lot__emergency__description")
+    filter_horizontal = ("partner_ongs",)
     inlines = [OfferVersionInline]

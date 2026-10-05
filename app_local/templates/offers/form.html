@@ -10,8 +10,7 @@
     {% include "_form_errors.html" %}
     <div class="grid gap-4 sm:grid-cols-2">
       {% include "_form_field.html" with field=form.lot wide=True %}
-      {% include "_form_field.html" with field=form.ong %}
-      {% include "_form_field.html" with field=form.consortium %}
+      {% include "_form_field.html" with field=form.partner_ongs wide=True %}
       {% include "_form_field.html" with field=form.quantity_committed %}
       {% include "_form_field.html" with field=form.notes %}
     </div>
