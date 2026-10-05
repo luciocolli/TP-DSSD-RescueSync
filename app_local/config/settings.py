@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "rest_framework.authtoken",
     "drf_spectacular",
     "apps.accounts",
+    "apps.geo",
     "apps.emergencies",
     "apps.organizations",
     "apps.offers",
@@ -76,7 +77,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 AUTHENTICATION_BACKENDS = [
     "apps.accounts.backends.BonitaAuthBackend",  # 1. Intenta validar en Bonita
-    "django.contrib.auth.backends.ModelBackend", # 2. Fallback local para superusuarios / admin
+    "django.contrib.auth.backends.ModelBackend",  # 2. Fallback local para superusuarios / admin
 ]
 
 AUTH_PASSWORD_VALIDATORS = [

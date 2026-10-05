@@ -14,9 +14,11 @@ migrate:
 	uv run python manage.py migrate
 
 seed:
+	uv run python manage.py load_georef
 	uv run python manage.py seed_demo
 
 seed-reset:
+	uv run python manage.py load_georef
 	uv run python manage.py seed_demo --reset
 
 run:

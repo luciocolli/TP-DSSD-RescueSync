@@ -10,6 +10,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", RedirectView.as_view(url="/dashboard/", permanent=False), name="home"),
     path("accounts/", include("apps.accounts.urls", namespace="accounts")),
+    path("geo/", include("apps.geo.urls", namespace="geo")),
     path("emergencies/", include("apps.emergencies.urls", namespace="emergencies")),
     path("offers/", include("apps.offers.urls", namespace="offers")),
     path("organizations/", include("apps.organizations.urls", namespace="organizations")),

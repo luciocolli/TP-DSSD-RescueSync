@@ -1,0 +1,4 @@
+<option value="">---------</option>
+{% for loc in localities %}
+  <option value="{{ loc.pk }}">{{ loc.name }}</option>
+{% endfor %}
