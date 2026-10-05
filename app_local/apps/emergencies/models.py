@@ -48,7 +48,13 @@ class Emergency(models.Model):
     )
     disaster_type = models.CharField(max_length=32, choices=DisasterType.choices)
     severity = models.CharField(max_length=16, choices=Severity.choices)
-    zone = models.CharField(max_length=200, help_text="Zona/barrio afectado")
+    locality = models.ForeignKey(
+        "geo.Locality",
+        on_delete=models.PROTECT,
+        related_name="emergencies",
+        null=True,
+        help_text="Localidad afectada",
+    )
     description = models.TextField(blank=True)
     status = models.CharField(
         max_length=32,
@@ -69,6 +75,13 @@ class Emergency(models.Model):
 
     def __str__(self) -> str:
         return f"[{self.get_severity_display()}] {self.zone} - {self.municipality.name}"
+
+    @property
+    def zone(self) -> str:
+        """Human readable affected zone: "Locality, Province"."""
+        if self.locality_id is None:
+            return "Sin zona"
+        return f"{self.locality.name}, {self.locality.province.name}"
 
     def get_absolute_url(self) -> str:
         return reverse("emergencies:detail", kwargs={"pk": self.pk})
@@ -92,10 +105,6 @@ class Lot(models.Model):
     resource_type = models.CharField(max_length=32, choices=RESOURCE_CHOICES)
     quantity_required = models.PositiveIntegerField()
     notes = models.CharField(max_length=200, blank=True)
-    is_support = models.BooleanField(
-        default=False,
-        help_text="Lote secundario (de apoyo) — se cubre si hay capacidad.",
-    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

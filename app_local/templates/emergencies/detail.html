@@ -31,18 +31,17 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>Recurso</th><th>Cantidad</th><th>Tipo</th><th>Cubierto</th></tr>
+        <tr><th>Recurso</th><th>Cantidad</th><th>Cubierto</th></tr>
       </thead>
       <tbody>
         {% for lot in lots %}
           <tr>
             <td class="text-slate-900">{{ lot.get_resource_type_display }}</td>
             <td>{{ lot.quantity_required }}</td>
-            <td>{% if lot.is_support %}Apoyo{% else %}Principal{% endif %}</td>
             <td>{{ lot.quantity_covered }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="4" class="empty-state">Aun sin lotes.</td></tr>
+          <tr><td colspan="3" class="empty-state">Aun sin lotes.</td></tr>
         {% endfor %}
       </tbody>
     </table>

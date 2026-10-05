@@ -11,7 +11,8 @@
     <div class="grid gap-4 sm:grid-cols-2">
       {% include "_form_field.html" with field=form.disaster_type %}
       {% include "_form_field.html" with field=form.severity %}
-      {% include "_form_field.html" with field=form.zone wide=True %}
+      {% include "_form_field.html" with field=form.province %}
+      {% include "_form_field.html" with field=form.locality %}
       {% include "_form_field.html" with field=form.description %}
       {% include "_form_field.html" with field=form.convocatoria_window_minutes %}
     </div>

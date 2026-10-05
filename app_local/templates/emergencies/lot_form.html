@@ -22,7 +22,6 @@
         {% include "_form_field.html" with field=form.resource_type %}
         {% include "_form_field.html" with field=form.quantity_required %}
         {% include "_form_field.html" with field=form.notes wide=True %}
-        {% include "_form_field.html" with field=form.is_support %}
       </div>
       <div class="flex sm:justify-end">
         <button type="button" onclick="agregarLoteTemporal()" class="btn btn-secondary w-full sm:w-auto">
@@ -44,7 +43,6 @@
                 <th>Recurso</th>
                 <th>Cantidad</th>
                 <th class="hidden sm:table-cell">Notas</th>
-                <th>Apoyo</th>
               </tr>
             </thead>
             <tbody id="lista-lotes-body">
@@ -70,7 +68,6 @@
         const resourceSelect = document.getElementById('id_resource_type');
         const quantityInput = document.getElementById('id_quantity_required');
         const notesInput = document.getElementById('id_notes');
-        const isSupportInput = document.getElementById('id_is_support');
 
         // Validación básica
         if (!resourceSelect.value || !quantityInput.value) {
@@ -83,8 +80,7 @@
             resource_type: resourceSelect.value,
             resource_name: resourceSelect.options[resourceSelect.selectedIndex].text,
             quantity_required: quantityInput.value,
-            notes: notesInput ? notesInput.value : '',
-            is_support: isSupportInput ? isSupportInput.checked : false
+            notes: notesInput ? notesInput.value : ''
         };
 
         // Actualizamos memoria y el input oculto para Django
@@ -98,7 +94,6 @@
             [lote.resource_name, ''],
             [lote.quantity_required, ''],
             [lote.notes, 'hidden sm:table-cell text-slate-500'],
-            [lote.is_support ? 'Sí' : 'No', ''],
         ].forEach(([texto, clases]) => {
             const td = document.createElement('td');
             td.textContent = texto;
@@ -114,7 +109,6 @@
         resourceSelect.value = "";
         quantityInput.value = "";
         if (notesInput) notesInput.value = "";
-        if (isSupportInput) isSupportInput.checked = false;
     }
 
     function validarEnvioFinal() {

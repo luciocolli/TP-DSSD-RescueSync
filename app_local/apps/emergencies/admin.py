@@ -11,12 +11,12 @@ class LotInline(admin.TabularInline):
 @admin.register(Emergency)
 class EmergencyAdmin(admin.ModelAdmin):
     list_display = ("id", "municipality", "disaster_type", "severity", "status", "created_at")
-    list_filter = ("status", "severity", "disaster_type")
-    search_fields = ("zone", "description", "municipality__name")
+    list_filter = ("status", "severity", "disaster_type", "locality__province")
+    search_fields = ("locality__name", "description", "municipality__name")
     inlines = [LotInline]
 
 
 @admin.register(Lot)
 class LotAdmin(admin.ModelAdmin):
-    list_display = ("emergency", "resource_type", "quantity_required", "is_support")
-    list_filter = ("resource_type", "is_support")
+    list_display = ("emergency", "resource_type", "quantity_required")
+    list_filter = ("resource_type",)

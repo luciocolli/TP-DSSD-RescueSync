@@ -6,6 +6,7 @@ from django.urls import reverse
 from apps.accounts.models import Municipality, User
 from apps.accounts.rbac import ROLE_AUDITOR, ROLE_OPERADOR
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
+from apps.geo.models import Locality, Province
 from apps.offers.models import Offer, OfferStatus
 from apps.organizations.models import ONG
 
@@ -33,13 +34,19 @@ def ong(db):
 
 
 @pytest.fixture
-def fixture_data(muni, operator, ong):
+def locality(db):
+    province = Province.objects.create(georef_id="06", name="Buenos Aires")
+    return Locality.objects.create(georef_id="0644103015", name="La Plata", province=province)
+
+
+@pytest.fixture
+def fixture_data(muni, operator, ong, locality):
     e1 = Emergency.objects.create(
         municipality=muni,
         operator=operator,
         disaster_type="inundacion",
         severity="high",
-        zone="Centro",
+        locality=locality,
         status=EmergencyStatus.REGISTERED,
     )
     Emergency.objects.create(
@@ -47,7 +54,7 @@ def fixture_data(muni, operator, ong):
         operator=operator,
         disaster_type="incendio",
         severity="medium",
-        zone="Norte",
+        locality=locality,
         status=EmergencyStatus.LOTS_PUBLISHED,
     )
     lot = Lot.objects.create(emergency=e1, resource_type="agua", quantity_required=100)
