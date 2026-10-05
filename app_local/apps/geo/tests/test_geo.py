@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.urls import reverse
 
 from apps.accounts.models import User
@@ -172,3 +172,37 @@ def test_emergency_serializer_exposes_zone(geo):
     data = EmergencySerializer(emergency).data
     assert data["zone"] == "La Plata, Buenos Aires"
     assert data["locality"] == geo["la_plata"].pk
+
+
+@pytest.mark.django_db
+def test_province_and_locality_str(geo):
+    assert str(geo["ba"]) == "Buenos Aires"
+    assert str(geo["la_plata"]) == "La Plata, Buenos Aires"
+
+
+@pytest.mark.django_db
+def test_load_georef_missing_file_raises_command_error(tmp_path):
+    with pytest.raises(CommandError, match="Fixture not found"):
+        call_command("load_georef", file=str(tmp_path / "missing.json"))
+    assert not Province.objects.exists()
+
+
+@pytest.mark.django_db
+def test_load_georef_bundled_fixture_loads_rows():
+    call_command("load_georef")
+    assert Province.objects.count() > 0
+    assert Locality.objects.count() > Province.objects.count()
+    assert not Locality.objects.filter(province__isnull=True).exists()
+
+
+@pytest.mark.django_db
+def test_load_georef_unknown_province_rolls_back(tmp_path):
+    data = {
+        "provinces": [{"id": "06", "name": "Buenos Aires"}],
+        "localities": [{"id": "X1", "name": "Ghost", "province_id": "99"}],
+    }
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(KeyError):
+        call_command("load_georef", file=str(path))
+    assert not Province.objects.exists()
