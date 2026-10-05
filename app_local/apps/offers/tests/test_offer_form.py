@@ -5,10 +5,9 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 
-from apps.accounts.models import Municipality, User
-from apps.accounts.rbac import ROLE_ONG, ROLE_OPERADOR
-from apps.emergencies.models import Emergency, EmergencyStatus, Lot
-from apps.geo.models import Locality, Province
+from apps.accounts.models import User
+from apps.accounts.rbac import ROLE_ONG
+from apps.emergencies.models import EmergencyStatus, Lot
 from apps.offers.forms import OfferForm
 from apps.offers.models import Offer, OfferVersion
 from apps.organizations.models import ONG
@@ -31,25 +30,6 @@ def rep_beta(ongs):
     return User.objects.create_user(
         username="rep_beta", password="x", role=ROLE_ONG, ong=ongs["Beta"]
     )
-
-
-@pytest.fixture
-def lot(db):
-    muni = Municipality.objects.create(name="Demo", province="BA")
-    operator = User.objects.create_user(
-        username="op", password="x", role=ROLE_OPERADOR, municipality=muni
-    )
-    province = Province.objects.create(georef_id="06", name="Buenos Aires")
-    locality = Locality.objects.create(georef_id="0644103015", name="La Plata", province=province)
-    emergency = Emergency.objects.create(
-        municipality=muni,
-        operator=operator,
-        disaster_type="inundacion",
-        severity="high",
-        locality=locality,
-        status=EmergencyStatus.LOTS_PUBLISHED,
-    )
-    return Lot.objects.create(emergency=emergency, resource_type="agua", quantity_required=100)
 
 
 def _post_data(lot, **extra):

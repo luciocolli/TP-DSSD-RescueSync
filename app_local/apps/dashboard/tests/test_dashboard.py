@@ -3,47 +3,17 @@
 import pytest
 from django.urls import reverse
 
-from apps.accounts.models import Municipality, User
-from apps.accounts.rbac import ROLE_AUDITOR, ROLE_OPERADOR
+from apps.accounts.models import User
+from apps.accounts.rbac import ROLE_OPERADOR
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
-from apps.geo.models import Locality, Province
 from apps.offers.models import Offer, OfferStatus
-from apps.organizations.models import ONG
 
 
 @pytest.fixture
-def muni(db):
-    return Municipality.objects.create(name="Demo", province="BA")
-
-
-@pytest.fixture
-def auditor(db):
-    return User.objects.create_user(username="audit", password="x", role=ROLE_AUDITOR)
-
-
-@pytest.fixture
-def operator(db, muni):
-    return User.objects.create_user(
-        username="op", password="x", role=ROLE_OPERADOR, municipality=muni
-    )
-
-
-@pytest.fixture
-def ong(db):
-    return ONG.objects.create(name="ONG Demo")
-
-
-@pytest.fixture
-def locality(db):
-    province = Province.objects.create(georef_id="06", name="Buenos Aires")
-    return Locality.objects.create(georef_id="0644103015", name="La Plata", province=province)
-
-
-@pytest.fixture
-def fixture_data(muni, operator, ong, locality):
+def fixture_data(muni, operador, ong, locality):
     e1 = Emergency.objects.create(
         municipality=muni,
-        operator=operator,
+        operator=operador,
         disaster_type="inundacion",
         severity="high",
         locality=locality,
@@ -51,7 +21,7 @@ def fixture_data(muni, operator, ong, locality):
     )
     Emergency.objects.create(
         municipality=muni,
-        operator=operator,
+        operator=operador,
         disaster_type="incendio",
         severity="medium",
         locality=locality,
@@ -63,7 +33,7 @@ def fixture_data(muni, operator, ong, locality):
         ong=ong,
         quantity_committed=50,
         status=OfferStatus.SUBMITTED,
-        submitted_by=operator,
+        submitted_by=operador,
     )
 
 
