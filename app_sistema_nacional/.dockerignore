@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.git
+staticfiles/
+.pytest_cache/
+.ruff_cache/
+tests/
+conftest.py
+**/tests/
+docker-compose.yml
+Makefile

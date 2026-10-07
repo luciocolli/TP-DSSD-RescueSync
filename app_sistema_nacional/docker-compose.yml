@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: rescuesync-nacional-db
+    environment:
+      POSTGRES_DB: nacional
+      POSTGRES_USER: nacional
+      POSTGRES_PASSWORD: nacional
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - rescuesync_nacional_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nacional"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build: .
+    container_name: rescuesync-nacional-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://nacional:nacional@db:5432/nacional
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: "*"
+      JWT_ACCESS_MINUTES: ${JWT_ACCESS_MINUTES:-60}
+    ports:
+      - "8001:8000"
+
+volumes:
+  rescuesync_nacional_pgdata:
