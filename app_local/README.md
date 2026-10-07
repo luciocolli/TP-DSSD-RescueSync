@@ -150,7 +150,7 @@ Todo el HTTP vive en `apps.bonita.client.BonitaClient`; las llamadas de proceso 
 
 - **Alta de emergencia**: `start_emergency_process()` resuelve el id del proceso por nombre (`BONITA_PROCESS_ID`), lo instancia con los inputs de contrato `emergencia_id_input` y `duracion_minutos_input`, y ejecuta automaticamente la tarea humana "Registrar Emergencia". Si falla, la `ProcessInstance` queda con `status="error"` y `last_error`.
 - **Carga de lotes**: al guardar lotes en una emergencia "registrada", pasa a "lotes publicados" y `advance_lot_publication()` ejecuta la tarea "Revisar informacion y desglosar en Lotes de Necesidades".
-- **Entrada**: al vencer el timer Bonita llama `GET /api/emergencies/<id>/offers/` (header `X-Internal-Token` = `BONITA_API_TOKEN`) y recibe el consolidado de ofertas. Efecto lateral: una emergencia en "lotes publicados" pasa a "esperando validacion", lo que cierra la recepcion de ofertas.
+- **Entrada**: al vencer el timer Bonita llama `GET /api/emergencies/<id>/offers/` (header `X-Internal-Token` = `BONITA_API_TOKEN`) y recibe el consolidado de ofertas (ademas de `severity` y `lots`, y por oferta `ong_tax_id` y `partner_tax_ids`). Bonita reenvia ese payload tal cual a la API nacional (`POST /api/validations/` y `/api/emergencies/<id>/commitments/`). Por defecto excluye ofertas en borrador, retiradas o con cantidad 0, y lotes con cantidad requerida 0; `?status=<estado>` filtra por estado (ej. `adjudicated`; estado desconocido: 400). Efecto lateral: una emergencia en "lotes publicados" pasa a "esperando validacion", lo que cierra la recepcion de ofertas.
 - **Estado**: `bonita.ProcessInstance` vincula cada emergencia con su caso Bonita.
 - **Identidad**: si la sesion tiene credenciales Bonita (login via Bonita), las tareas se ejecutan con ese usuario; si no, con `BONITA_USERNAME`/`BONITA_PASSWORD`.
 
@@ -181,7 +181,7 @@ Todo el HTTP vive en `apps.bonita.client.BonitaClient`; las llamadas de proceso 
 | `/geo/localities/?province=<id>` | GET | autenticado | parcial HTMX de localidades |
 | `/api/auth/token/` | POST | publico | token DRF |
 | `/api/emergencies/`, `/api/offers/` | REST (router DRF) | autenticado | CRUD via DRF |
-| `/api/emergencies/<id>/offers/` | GET | Bonita (`X-Internal-Token`) | consolidado de ofertas (ver arriba) |
+| `/api/emergencies/<id>/offers/` | GET | Bonita (`X-Internal-Token`) | consolidado de ofertas para la API nacional; `?status=<estado>` opcional (ver arriba) |
 | `/api/schema/`, `/api/docs/`, `/api/redoc/` | GET | publico | OpenAPI; solo con `DJANGO_DEBUG=true` |
 | `/admin/` | - | staff | Django admin |
 

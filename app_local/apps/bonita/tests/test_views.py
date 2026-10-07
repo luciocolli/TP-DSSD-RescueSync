@@ -1,5 +1,8 @@
 """Bonita callback endpoint and the case list view."""
 
+import json
+from pathlib import Path
+
 import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -11,6 +14,9 @@ from apps.offers.models import Offer, OfferStatus
 pytestmark = pytest.mark.django_db
 
 TOKEN = "test-internal-token"
+NACIONAL_PAYLOAD = (
+    Path(__file__).resolve().parents[4] / "app_sistema_nacional/apps/commitments/tests/payload.json"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -32,6 +38,10 @@ def _get(emergency_id, token=TOKEN):
 
 
 def test_valid_token_returns_payload(lot, ong, rep_ong, other_ong):
+    ong.tax_id = "30-11111111-1"
+    ong.save()
+    other_ong.tax_id = "30-22222222-2"
+    other_ong.save()
     offer = Offer.objects.create(
         lot=lot, ong=ong, quantity_committed=30, status=OfferStatus.SUBMITTED, submitted_by=rep_ong
     )
@@ -42,6 +52,10 @@ def test_valid_token_returns_payload(lot, ong, rep_ong, other_ong):
     assert data["emergency_id"] == lot.emergency_id
     assert data["total_lots"] == 1
     assert data["status"] == EmergencyStatus.AWAITING_VALIDATION
+    assert data["severity"] == lot.emergency.severity
+    assert data["lots"] == [
+        {"id": lot.pk, "resource_type": "agua", "quantity_required": lot.quantity_required}
+    ]
     assert data["offers"] == [
         {
             "id": offer.pk,
@@ -49,7 +63,9 @@ def test_valid_token_returns_payload(lot, ong, rep_ong, other_ong):
             "resource_type": "agua",
             "ong_id": ong.pk,
             "ong_name": "ONG Demo",
+            "ong_tax_id": "30-11111111-1",
             "partner_ongs": ["ONG Otra"],
+            "partner_tax_ids": ["30-22222222-2"],
             "quantity_committed": 30,
             "version": 1,
             "status": "submitted",
@@ -62,10 +78,80 @@ def test_offers_from_all_lots_are_flattened(lot, ong, rep_ong):
         emergency=lot.emergency, resource_type="mantas", quantity_required=10
     )
     for target in (lot, second_lot):
-        Offer.objects.create(lot=target, ong=ong, quantity_committed=1, submitted_by=rep_ong)
+        Offer.objects.create(
+            lot=target,
+            ong=ong,
+            quantity_committed=1,
+            status=OfferStatus.SUBMITTED,
+            submitted_by=rep_ong,
+        )
     data = _get(lot.emergency_id).json()
     assert data["total_lots"] == 2
     assert {row["lot_id"] for row in data["offers"]} == {lot.pk, second_lot.pk}
+
+
+def test_drafts_and_withdrawn_are_excluded_by_default(lot, ong, rep_ong):
+    for offer_status in (OfferStatus.DRAFT, OfferStatus.WITHDRAWN, OfferStatus.SUBMITTED):
+        Offer.objects.create(
+            lot=lot, ong=ong, quantity_committed=1, status=offer_status, submitted_by=rep_ong
+        )
+    data = _get(lot.emergency_id).json()
+    assert [row["status"] for row in data["offers"]] == ["submitted"]
+
+
+def test_zero_quantity_offers_are_excluded(lot, ong, rep_ong):
+    Offer.objects.create(
+        lot=lot, ong=ong, quantity_committed=0, status=OfferStatus.SUBMITTED, submitted_by=rep_ong
+    )
+    assert _get(lot.emergency_id).json()["offers"] == []
+
+
+def test_zero_quantity_lots_and_their_offers_are_excluded(lot, ong, rep_ong):
+    empty_lot = Lot.objects.create(
+        emergency=lot.emergency, resource_type="mantas", quantity_required=0
+    )
+    Offer.objects.create(
+        lot=empty_lot,
+        ong=ong,
+        quantity_committed=5,
+        status=OfferStatus.SUBMITTED,
+        submitted_by=rep_ong,
+    )
+    data = _get(lot.emergency_id).json()
+    assert [row["id"] for row in data["lots"]] == [lot.pk]
+    assert data["offers"] == []
+
+
+def test_status_param_filters_offers(lot, ong, rep_ong):
+    for offer_status in (OfferStatus.SUBMITTED, OfferStatus.ADJUDICATED):
+        Offer.objects.create(
+            lot=lot, ong=ong, quantity_committed=1, status=offer_status, submitted_by=rep_ong
+        )
+    response = APIClient().get(
+        _url(lot.emergency_id), {"status": "adjudicated"}, HTTP_X_INTERNAL_TOKEN=TOKEN
+    )
+    assert response.status_code == 200
+    assert [row["status"] for row in response.json()["offers"]] == ["adjudicated"]
+
+
+def test_unknown_status_param_is_400_and_does_not_mutate(lot):
+    response = APIClient().get(
+        _url(lot.emergency_id), {"status": "bogus"}, HTTP_X_INTERNAL_TOKEN=TOKEN
+    )
+    assert response.status_code == 400
+    lot.emergency.refresh_from_db()
+    assert lot.emergency.status == EmergencyStatus.LOTS_PUBLISHED
+
+
+def test_payload_covers_national_contract_keys(lot, ong, rep_ong):
+    Offer.objects.create(
+        lot=lot, ong=ong, quantity_committed=5, status=OfferStatus.SUBMITTED, submitted_by=rep_ong
+    )
+    expected = json.loads(NACIONAL_PAYLOAD.read_text())
+    data = _get(lot.emergency_id).json()
+    assert set(expected) <= set(data)
+    assert set(expected["lots"][0]) <= set(data["lots"][0])
+    assert set(expected["offers"][0]) <= set(data["offers"][0])
 
 
 def test_emergency_without_offers_returns_empty_list(lot):

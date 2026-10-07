@@ -47,6 +47,10 @@ class ConsolidatedOfferSerializer(serializers.ModelSerializer):
     ong_name = serializers.CharField(source="ong.name", default=None, read_only=True)
     partner_ongs = serializers.SlugRelatedField(many=True, read_only=True, slug_field="name")
     resource_type = serializers.CharField(source="lot.resource_type", read_only=True)
+    ong_tax_id = serializers.CharField(source="ong.tax_id", read_only=True)
+    partner_tax_ids = serializers.SlugRelatedField(
+        source="partner_ongs", many=True, read_only=True, slug_field="tax_id"
+    )
 
     class Meta:
         model = Offer
@@ -56,7 +60,9 @@ class ConsolidatedOfferSerializer(serializers.ModelSerializer):
             "resource_type",
             "ong_id",
             "ong_name",
+            "ong_tax_id",
             "partner_ongs",
+            "partner_tax_ids",
             "quantity_committed",
             "version",
             "status",
