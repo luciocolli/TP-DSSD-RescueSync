@@ -1,0 +1,146 @@
+# RescueSync - agent guide
+
+`AGENTS.md` and `CLAUDE.md` are identical copies of this file. Edit both in the same commit.
+
+RescueSync is the DSSD 2026 final project for Grupo 17. It coordinates disaster response between municipalities, a regional coordination center, NGOs (ONGs) and a national system.
+
+## Repo layout
+
+- `app/` is the Bonita BPM project (Bonita 10.4, Maven), delivered in Entrega 1. Do not modify it unless the task asks for it.
+- `app_local/` is the Django web app that talks to Bonita (Entrega 2 onward). Almost all work happens here.
+- `docs/` holds the assignment and the group's deliveries. Do not edit it unless the group asks for an update.
+- `app_local/README.md` has the env var table, demo credentials, the full endpoint and role table, and the manual test flow. Keep it in sync when routes, roles or the seed change.
+
+## Docs: read these before scoping a task
+
+- `docs/Trabajo integrador 2026.md` is the assignment. It defines the domain rules and what each Entrega must contain.
+  - Dates are dd/mm, all deliveries are mandatory.
+  - Entrega 3 (week of 22/10) is a dockerized cloud REST API with JWT and Swagger. It covers ONG competence validation and resource lock/commit/release using PostgreSQL locking.
+  - Entrega 4 (05/11) is a Gantt chart with deviations.
+  - Entrega 5 (19/11) is the final report plus the dashboard combining local data with Bonita API data.
+- `docs/DSSD-Grupo17-Entrega1.md` is what was delivered for Entrega 1: the BPM model and its rationale.
+- `docs/Grooming Entrega 2 - DSSD.md` is the Entrega 2 grooming. It also holds the Entrega 3 task plan.
+- `docs/Correccion-Entrega2.md` is the professor's feedback on Entrega 2. It is already applied on the current branch:
+  - Province to locality selects.
+  - The lot `is_support` field was dropped.
+  - Each ONG representative belongs to exactly one ONG.
+  - A consortium is modeled as `partner_ongs` tagged on the offer.
+
+## Rules for `app_local/`
+
+1. **Stack**: Django 5.1, DRF, HTMX 2 and Tailwind (CDN for now), on PostgreSQL 16. Do not add frontend frameworks, UI libraries or other ORMs.
+2. **Dependencies**: only through `uv add <pkg>`, never `pip install`. Do not add a dependency that is not justified.
+3. **Settings**: `config/settings.py` is configured entirely by env vars through `django-environ` (see `.env.example`). Defaults are for local dev only. Never hardcode URLs or real secrets.
+4. **Apps** live in `apps/<name>/`: `accounts`, `bonita`, `dashboard`, `emergencies`, `geo`, `offers`, `organizations`. Each app has the standard files it needs (`models.py`, `admin.py`, `urls.py`, `views.py`, `forms.py`, `tests/`, `migrations/`). `dashboard` has no models.
+5. **Models**: the custom user is `apps.accounts.models.User`; use `get_user_model()` and never `django.contrib.auth.models.User`. Every FK, O2O and M2M declares an explicit `related_name`.
+6. **RBAC**: use `@role_required(...)` for function views and `IsInRole(...)` for DRF permissions. Both live in `apps/accounts/decorators.py`.
+7. **Bonita**: every HTTP request to Bonita goes through `apps.bonita.client.BonitaClient`. Views and services never make requests directly. They may import `httpx` only to catch its exceptions.
+8. **Tests**: pytest only, with no extra frameworks. Use one `tests/` folder per app with `test_*.py` files.
+9. **Templates** extend `base.html`.
+10. **No emojis** in code, comments, UI copy or commits.
+11. **No `Co-Authored-By`** or AI attribution in commits.
+12. **Commits** use conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`).
+
+## Commands
+
+Run everything from `app_local/`. PostgreSQL must be running for tests too, because pytest-django creates a `test_` database on the same `DATABASE_URL`.
+
+```bash
+make up            # docker compose: postgres:16 only (Bonita is NOT included)
+make down          # docker compose down
+make install       # uv sync
+cp .env.example .env
+make migrate       # makemigrations + migrate
+make seed          # load_georef + seed_demo (idempotent)
+make seed-reset    # load_georef + seed_demo --reset (wipes and regenerates seed rows)
+make run           # runserver on :8000
+make shell         # manage.py shell
+make test          # uv run pytest -q
+make lint          # ruff check + ruff format --check
+make check         # manage.py check
+
+uv run pytest apps/offers/tests/test_versioning.py -q                 # one file
+uv run pytest apps/offers/tests/test_versioning.py::test_name -q      # one test
+```
+
+- Ruff targets py312 with line-length 100 and the rules `E, F, I, B, UP, W` (`E501` ignored).
+- `seed_demo` (in `accounts`) creates the RBAC groups, users that mirror the Bonita organization in `app/organizations/RescueSync.xml`, and demo municipalities, ONGs (with certifications, inventory and partner groups), emergencies, lots, offers with versions, and ProcessInstances. `load_georef` (in `geo`) loads the geography.
+- Demo users all share the password `bpm` (see `app_local/README.md`). The `admin` user is a superuser. With Bonita down, the login falls back to `ModelBackend`, so demo users still work.
+- `tests/test_config.py` runs `makemigrations --check` and admin smoke tests over every registered model. A model change without its migration, or an admin that breaks, fails the suite.
+
+## Architecture
+
+### Bonita <-> Django contract
+
+Bonita owns the process flow and the offer-window timer. Django owns forms and data. The integration runs in two directions, and both depend on names that must match `app/diagrams/RescueSync_BPM-1.0.proc` exactly.
+
+**Django to Bonita**
+
+- All HTTP to Bonita goes through `apps/bonita/client.py` `BonitaClient` (httpx, form login at `/loginservice`, `X-Bonita-API-Token` header).
+- Calls happen explicitly from views through `apps/bonita/services.py`. There are no signals.
+  - `emergency_create` calls `start_emergency_process`. It instantiates the process with contract inputs `emergencia_id_input` and `duracion_minutos_input`, then auto-executes the human task "Registrar Emergencia".
+  - `lot_create` calls `advance_lot_publication` when an emergency moves from `registered` to `lots_published`. It executes "Revisar informacion y desglosar en Lotes de Necesidades".
+- `BONITA_PROCESS_ID` is the process **name**, resolved to a numeric id on each call.
+- Bonita calls are **best-effort**. Failures are logged and stored as `ProcessInstance.status="error"` with `last_error`, and never block the user flow. Without Bonita running, emergencies still get created.
+
+**Bonita to Django**
+
+- When the timer fires, Bonita's REST connector calls `GET /api/emergencies/<id>/offers/`.
+  - It is handled by `apps/bonita/views.py` `OffersByEmergencyView`.
+  - Auth is the header `X-Internal-Token == BONITA_API_TOKEN`, with no DRF auth.
+  - Side effect: the emergency moves from `lots_published` to `awaiting_validation`, which closes the offer window.
+- The `.proc` connectors also point at `/api/nacional/compromiso` and `/api/nacional/liberar`. These do not exist in Django; they are placeholders for the Entrega 3 national API. "Validacion Externa" has no connector yet.
+- Nothing in Django drives the process past the timer: validation, the coordinator decision, adjudication and execution.
+
+### Authentication
+
+- `AUTHENTICATION_BACKENDS` tries `apps.accounts.backends.BonitaAuthBackend` first, then `ModelBackend` for local superusers.
+- The Bonita backend logs into Bonita with the user's credentials, maps the user's first Bonita membership role through `BONITA_ROLE_MAP` (unknown roles map to `auditor`), and upserts the Django `User`.
+- It keeps the Bonita credentials in the session so later views can act in Bonita as that user.
+- Real logins therefore need the users in `app/organizations/RescueSync.xml` deployed in Bonita.
+- The API also exposes DRF token auth at `POST /api/auth/token/`. Entrega 3 asks for JWT.
+
+### RBAC
+
+- Roles are strings in `apps/accounts/rbac.py`: `operador_municipal`, `centro_coordinador`, `representante_ong`, `auditor`. Superusers pass every role check.
+- `RoleContextMiddleware` syncs each user to the Django Group that matches their role.
+- Views gate access with `@role_required(...)`.
+- Data scoping happens **in each view**, not in a manager:
+  - Operators see only their municipality's emergencies.
+  - ONG representatives see offers where `ong=user.ong` or where their ONG is in `partner_ongs`.
+- The DRF `EmergencyViewSet` and `OfferViewSet` are plain ModelViewSets with `IsAuthenticated` and no scoping. No view uses `IsInRole` yet; new DRF views should.
+
+### Domain state
+
+- Emergency statuses run `registered -> lots_published -> awaiting_validation -> awaiting_decision -> adjudicated -> executing -> closed`.
+- There is no state machine. Transitions are coded in views:
+  - `emergencies/views.py` `lot_create` sets `lots_published`.
+  - The Bonita callback sets `awaiting_validation`.
+  - Later statuses are set only by `seed_demo`.
+  - No view moves an offer to `validated`, `rejected`, `adjudicated` or `withdrawn`. Those statuses come only from the seed or `/admin/`.
+- The offer window is enforced in `offers/views.py`: create and edit are allowed only while the emergency is `lots_published` and the offer is draft or submitted.
+- Offer versioning is manual. `offer_edit` bumps `Offer.version` and writes an immutable `OfferVersion` JSON snapshot. The DRF API does not create versions.
+- `Lot.quantity_covered` sums validated and adjudicated offers.
+- `organizations` holds `ONG`, `Certification` and `InventoryItem`.
+- Geography (`apps/geo`) comes from a committed Georef JSON (`apps/geo/data/georef.json`, loaded by `load_georef`, no network).
+  - The emergency form's province to locality select is the only HTMX usage. It calls `/geo/localities/?province=<id>`, which returns `templates/geo/_locality_options.html`.
+
+### Layout notes
+
+- `config/api_urls.py` mounts DRF under `/api/`. drf-spectacular docs at `/api/docs/` exist only when `DEBUG=True`.
+- `dashboard` is the root redirect target (`/dashboard/`).
+- Templates are project-level in `app_local/templates/<app>/`. Partials are prefixed with `_`.
+- Test fixtures live in the root `app_local/conftest.py`. Per-app tests live in `apps/<app>/tests/`; `app_local/tests/` holds only project-level config tests.
+
+## Testing gotchas
+
+- The autouse fixture `block_bonita_http` replaces httpx in `apps.bonita.client`. Any Bonita request made during a test **fails that test at teardown**, even if production code swallowed the error. Use the `bonita_transport(handler)` fixture to fake Bonita responses.
+- Authenticate with the `client_as(user)` fixture, which uses `force_login`. Never use `client.login()`, because it goes through `BonitaAuthBackend`.
+  - When a test needs the login path, patch `apps.accounts.backends.BonitaClient` (for example `side_effect=ConnectionError`) so `ModelBackend` takes over.
+- `time.sleep` is patched out (the autouse `no_sleep` fixture). Bonita services sleep and retry while waiting for human tasks to appear.
+- Passwords use a fast hasher in tests (the autouse `fast_password_hasher` fixture).
+- Reuse the conftest factories (`make_user`, `make_emergency`, `muni`, `ong`, `lot`, `offer`, and the role users `operador`, `coordinador`, `rep_ong`, `auditor`, `superuser`) instead of building objects by hand.
+
+## Working with agents
+
+- When a task crosses 4+ files or touches the full Bonita flow, delegate it to a sub-agent. Run atomic patches inline.
