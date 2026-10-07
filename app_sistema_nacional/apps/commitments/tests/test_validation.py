@@ -65,6 +65,11 @@ def test_not_enabled_for_unknown_ong(system_client):
     assert profile(system_client, payload())["offers"][0]["assignment"] == "not_enabled"
 
 
+def test_blank_tax_id_is_not_enabled_not_400(system_client):
+    offer = profile(system_client, payload(ong_tax_id="", partner_tax_ids=[""]))["offers"][0]
+    assert offer["assignment"] == "not_enabled"
+
+
 def test_not_enabled_for_disabled_ong(system_client, make_ong):
     make_ong("A", certs={"agua": "advanced"}, stock={"agua": 500}, enabled=False)
     assert profile(system_client, payload())["offers"][0]["assignment"] == "not_enabled"

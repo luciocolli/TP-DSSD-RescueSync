@@ -19,8 +19,10 @@ class OfferSerializer(serializers.Serializer):
     id = _id()
     lot_id = _id()
     resource_type = serializers.CharField()
-    ong_tax_id = serializers.CharField()
-    partner_tax_ids = serializers.ListField(child=serializers.CharField(), default=list)
+    ong_tax_id = serializers.CharField(allow_blank=True)
+    partner_tax_ids = serializers.ListField(
+        child=serializers.CharField(allow_blank=True), default=list
+    )
     quantity_committed = serializers.IntegerField(min_value=1, max_value=MAX_INT)
 
 
