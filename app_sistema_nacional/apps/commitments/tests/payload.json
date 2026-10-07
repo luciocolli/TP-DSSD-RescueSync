@@ -1,0 +1,38 @@
+{
+  "emergency_id": 7,
+  "status": "awaiting_validation",
+  "severity": "high",
+  "total_lots": 3,
+  "lots": [
+    {"id": 3, "resource_type": "agua", "quantity_required": 5000},
+    {"id": 4, "resource_type": "medicos", "quantity_required": 15},
+    {"id": 5, "resource_type": "enfermeros", "quantity_required": 5}
+  ],
+  "offers": [
+    {
+      "id": 11, "lot_id": 3, "resource_type": "agua", "ong_id": 2,
+      "ong_name": "Caritas Argentina", "ong_tax_id": "30-23456789-0",
+      "partner_ongs": [], "partner_tax_ids": [],
+      "quantity_committed": 4000, "version": 1, "status": "adjudicated"
+    },
+    {
+      "id": 12, "lot_id": 3, "resource_type": "agua", "ong_id": 1,
+      "ong_name": "Cruz Roja Argentina", "ong_tax_id": "30-12345678-9",
+      "partner_ongs": [], "partner_tax_ids": [],
+      "quantity_committed": 2000, "version": 2, "status": "adjudicated"
+    },
+    {
+      "id": 13, "lot_id": 4, "resource_type": "medicos", "ong_id": 1,
+      "ong_name": "Cruz Roja Argentina", "ong_tax_id": "30-12345678-9",
+      "partner_ongs": ["Medicos Sin Fronteras Argentina"],
+      "partner_tax_ids": ["30-34567890-1"],
+      "quantity_committed": 15, "version": 1, "status": "adjudicated"
+    },
+    {
+      "id": 14, "lot_id": 5, "resource_type": "enfermeros", "ong_id": 4,
+      "ong_name": "Bomberos Voluntarios La Plata", "ong_tax_id": "30-45678901-2",
+      "partner_ongs": [], "partner_tax_ids": [],
+      "quantity_committed": 5, "version": 1, "status": "adjudicated"
+    }
+  ]
+}

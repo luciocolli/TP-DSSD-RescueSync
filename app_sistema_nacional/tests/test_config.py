@@ -5,6 +5,8 @@ from django.contrib import admin
 from django.core.management import call_command
 from django.urls import reverse
 
+from apps.commitments.models import Commitment
+
 pytestmark = pytest.mark.django_db
 
 
@@ -32,13 +34,17 @@ def test_schema_documents_bearer_auth_and_all_groups(client):
         "/api/ongs/",
         "/api/certifications/",
         "/api/resources/availability/",
+        "/api/validations/",
+        "/api/emergencies/{emergency_id}/commitments/",
+        "/api/emergencies/{emergency_id}/release/",
     ]:
         assert path in schema["paths"]
 
 
 @pytest.fixture
 def populated(make_ong):
-    make_ong("A", certs={"agua": "basic"}, stock={"agua": 10})
+    ong = make_ong("A", certs={"agua": "basic"}, stock={"agua": 10})
+    Commitment.objects.create(emergency_id=1, offer_id=1, resource=ong.resources.get(), quantity=1)
 
 
 REGISTERED_MODELS = sorted(

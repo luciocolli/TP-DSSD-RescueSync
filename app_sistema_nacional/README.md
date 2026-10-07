@@ -1,7 +1,8 @@
 # RescueSync - National System API
 
 REST API for the national resource and risk management system (Entrega 3). Bonita is its only
-machine client. ONGs can self-register through the onboarding
+machine client: it validates offers against ONG competences, commits resources with PostgreSQL row
+locking and releases them when a project closes. ONGs can self-register through the onboarding
 endpoint. It has its own database and is independent of `app_local/`.
 
 Swagger UI: `/api/docs/` (always on). OpenAPI schema: `/api/schema/`.
@@ -52,13 +53,24 @@ All routes are under `/api/`. "system" means a user in group `system` (or a supe
 | Catalog | `GET ongs/?enabled=true`, `GET ongs/{tax_id}/` | JWT |
 | Catalog | `GET certifications/?ong=&resource_type=&valid=true` | JWT |
 | Catalog | `GET resources/availability/?resource_type=` | JWT |
+| Validation | `POST validations/` | system |
+| Commitments | `POST emergencies/{id}/commitments/` | system |
+| Commitments | `POST emergencies/{id}/release/` | system |
 
 Notes:
 - With `DJANGO_DEBUG=false` (including `make up-all`) cookies are `Secure`, `DJANGO_SECRET_KEY` must be set in `.env`.
 - `seed_nacional` only creates missing rows; it never overrides enabled state, stock or certification validity. It always resets the `bonita` password to `bpm` (the Bonita default, as in app_local).
 - Non-system users only see enabled ONGs in the catalog.
+- The owner ONG of an offer must be registered and enabled, otherwise the offer is `not_enabled`; the competence level can come from any enabled certified consortium member.
 - Registered ONGs start disabled. A national administrator enables them in `/admin/` with the
   "Habilitar" action.
+- Validation never rejects: each offer gets `assignment` = `primary`, `support` or `not_enabled`
+  with `reasons`. `all_lots_covered` feeds the Bonita gateway.
+- Commit is atomic and idempotent per offer. A shortfall returns `409` with `{"shortfalls": [...]}`
+  and commits nothing. Re-committing offers whose commitments were all released returns `409` with `{"released_offers": [...]}`. Release accepts an optional `{"ong_tax_id": "..."}`; an empty body
+  releases the whole project.
+- The validation and commit bodies are the payload of app_local's
+  `GET /api/emergencies/<id>/offers/`. See `apps/commitments/tests/payload.json`.
 
 ## Examples
 
@@ -66,6 +78,11 @@ Notes:
 # Token (OAuth2 client credentials)
 TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=bonita -d client_secret=bpm \
   http://localhost:8001/api/auth/token/ | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+
+# Validate a consolidated payload
+curl -s -X POST http://localhost:8001/api/validations/ \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d @apps/commitments/tests/payload.json
 
 # Availability
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8001/api/resources/availability/

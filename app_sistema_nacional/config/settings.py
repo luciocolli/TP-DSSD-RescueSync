@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "apps.ongs",
+    "apps.commitments",
 ]
 
 MIDDLEWARE = [
@@ -142,5 +143,7 @@ SPECTACULAR_SETTINGS = {
         {"name": "auth", "description": "JWT login and OAuth2 client-credentials token."},
         {"name": "onboarding", "description": "ONG self-registration."},
         {"name": "catalog", "description": "Certifications, enabled ONGs and availability."},
+        {"name": "validation", "description": "Competence validation of consolidated offers."},
+        {"name": "commitments", "description": "Resource commit and release with row locking."},
     ],
 }
