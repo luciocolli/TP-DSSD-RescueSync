@@ -16,6 +16,8 @@ BONITA_ROLE_MAP = {
     "coordinador_regional": "centro_coordinador",
     "representante_ong": "representante_ong",
     "auditor": "auditor",
+    "auditor_directivo": "auditor",
+    "sistema_nacional": "auditor",
 }
 
 
