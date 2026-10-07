@@ -37,7 +37,20 @@ from apps.organizations.models import ONG, Certification, InventoryItem
 
 User = get_user_model()
 
-DEMO_PASSWORD = "rescuesync1234"
+DEMO_PASSWORD = "bpm"
+
+# Usernames from the pre-Bonita-mirror seed; deleted on --reset to clean old dev DBs.
+LEGACY_USERNAMES = (
+    "op_laplata",
+    "op_quilmes",
+    "op_pergam",
+    "coord_nacional",
+    "rep_cruz_roja",
+    "rep_caritas",
+    "rep_msf",
+    "rep_bomberos",
+    "auditor",
+)
 TODAY = dt.date.today()
 
 ROLE_LABELS = {
@@ -101,93 +114,114 @@ ONGS: list[dict[str, Any]] = [
     },
 ]
 
-# One user per role + 3 operadores + 4 reps + superuser.
+# Mirrors app/organizations/RescueSync.xml (Bonita users) plus a Django-only superuser.
+# Bonita roles sistema_nacional and auditor_directivo map to the Django "auditor" role.
 DEMO_USERS: list[dict[str, Any]] = [
     {
         "username": "admin",
         "first_name": "Admin",
         "last_name": "Sistema",
+        "email": "admin@rescuesync.demo",
         "is_superuser": True,
         "role": None,
         "municipality_name": None,
         "ong_tax_id": None,
     },
     {
-        "username": "op_laplata",
-        "first_name": "Maria",
-        "last_name": "Gomez",
+        "username": "operador.municipal",
+        "first_name": "Juan",
+        "last_name": "Perez",
+        "email": "operador@municipio.gov.ar",
         "is_superuser": False,
         "role": "operador_municipal",
         "municipality_name": "Municipalidad de La Plata",
         "ong_tax_id": None,
     },
     {
-        "username": "op_quilmes",
-        "first_name": "Carlos",
-        "last_name": "Perez",
+        "username": "operador.quilmes",
+        "first_name": "Roberto",
+        "last_name": "Suarez",
+        "email": "operador@quilmes.gov.ar",
         "is_superuser": False,
         "role": "operador_municipal",
         "municipality_name": "Municipalidad de Quilmes",
         "ong_tax_id": None,
     },
     {
-        "username": "op_pergam",
+        "username": "operador.pergamino",
         "first_name": "Lucia",
         "last_name": "Fernandez",
+        "email": "operador@pergamino.gov.ar",
         "is_superuser": False,
         "role": "operador_municipal",
         "municipality_name": "Municipalidad de Pergamino",
         "ong_tax_id": None,
     },
     {
-        "username": "coord_nacional",
-        "first_name": "Roberto",
-        "last_name": "Suarez",
+        "username": "coordinador.regional",
+        "first_name": "Maria",
+        "last_name": "Gomez",
+        "email": "coordinador@region.gov.ar",
         "is_superuser": False,
         "role": "centro_coordinador",
         "municipality_name": None,
         "ong_tax_id": None,
     },
     {
-        "username": "rep_cruz_roja",
-        "first_name": "Ana",
+        "username": "representante.ong",
+        "first_name": "Carlos",
         "last_name": "Lopez",
+        "email": "contacto@ong.org",
         "is_superuser": False,
         "role": "representante_ong",
         "municipality_name": None,
         "ong_tax_id": "30-12345678-9",
     },
     {
-        "username": "rep_caritas",
-        "first_name": "Diego",
-        "last_name": "Martinez",
+        "username": "representante.caritas",
+        "first_name": "Patricia",
+        "last_name": "Vidal",
+        "email": "representante@caritas.org.ar",
         "is_superuser": False,
         "role": "representante_ong",
         "municipality_name": None,
         "ong_tax_id": "30-23456789-0",
     },
     {
-        "username": "rep_msf",
+        "username": "representante.msf",
         "first_name": "Sofia",
         "last_name": "Ruiz",
+        "email": "representante@msf.org.ar",
         "is_superuser": False,
         "role": "representante_ong",
         "municipality_name": None,
         "ong_tax_id": "30-34567890-1",
     },
     {
-        "username": "rep_bomberos",
+        "username": "representante.bomberos",
         "first_name": "Javier",
         "last_name": "Acosta",
+        "email": "representante@bomberoslaplata.org.ar",
         "is_superuser": False,
         "role": "representante_ong",
         "municipality_name": None,
         "ong_tax_id": "30-45678901-2",
     },
     {
-        "username": "auditor",
-        "first_name": "Patricia",
-        "last_name": "Vidal",
+        "username": "sistema.nacional",
+        "first_name": "Admin",
+        "last_name": "Nacion",
+        "email": "api@nacion.gov.ar",
+        "is_superuser": False,
+        "role": "auditor",
+        "municipality_name": None,
+        "ong_tax_id": None,
+    },
+    {
+        "username": "auditor.directivo",
+        "first_name": "Ana",
+        "last_name": "Martinez",
+        "email": "auditoria@rescuesync.gov.ar",
         "is_superuser": False,
         "role": "auditor",
         "municipality_name": None,
@@ -243,7 +277,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "disaster_type": "inundacion",
         "severity": "high",
         "status": EmergencyStatus.REGISTERED,
-        "operator_username": "op_laplata",
+        "operator_username": "operador.municipal",
         "municipality_name": "Municipalidad de La Plata",
     },
     {
@@ -251,7 +285,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "disaster_type": "incendio",
         "severity": "critical",
         "status": EmergencyStatus.LOTS_PUBLISHED,
-        "operator_username": "op_quilmes",
+        "operator_username": "operador.quilmes",
         "municipality_name": "Municipalidad de Quilmes",
     },
     {
@@ -259,7 +293,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "disaster_type": "terremoto",
         "severity": "high",
         "status": EmergencyStatus.AWAITING_VALIDATION,
-        "operator_username": "op_pergam",
+        "operator_username": "operador.pergamino",
         "municipality_name": "Municipalidad de Pergamino",
     },
     {
@@ -267,7 +301,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "disaster_type": "inundacion",
         "severity": "medium",
         "status": EmergencyStatus.ADJUDICATED,
-        "operator_username": "op_laplata",
+        "operator_username": "operador.municipal",
         "municipality_name": "Municipalidad de La Plata",
     },
     {
@@ -275,7 +309,7 @@ EMERGENCIES: list[dict[str, Any]] = [
         "disaster_type": "incendio",
         "severity": "low",
         "status": EmergencyStatus.CLOSED,
-        "operator_username": "op_quilmes",
+        "operator_username": "operador.quilmes",
         "municipality_name": "Municipalidad de Quilmes",
     },
 ]
@@ -317,7 +351,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
         ("ong", "30-12345678-9"),
         500,
         OfferStatus.SUBMITTED,
-        "rep_cruz_roja",
+        "representante.ong",
         "Disponible en deposito CABA",
     ),
     (
@@ -325,27 +359,34 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
         ("ong", "30-34567890-1"),
         200,
         OfferStatus.WITHDRAWN,
-        "rep_msf",
+        "representante.msf",
         "Retirada por cambio de prioridades",
     ),
-    (1, ("ong", "30-34567890-1"), 2000, OfferStatus.SUBMITTED, "rep_msf", "Cisterna disponible"),
+    (
+        1,
+        ("ong", "30-34567890-1"),
+        2000,
+        OfferStatus.SUBMITTED,
+        "representante.msf",
+        "Cisterna disponible",
+    ),
     (
         2,
         ("consortium", "Consorcio Buenos Aires Solidaria"),
         150,
         OfferStatus.SUBMITTED,
-        "rep_cruz_roja",
+        "representante.ong",
         "Logistica conjunta",
     ),
-    (0, ("ong", "30-12345678-9"), 50, OfferStatus.DRAFT, "rep_cruz_roja", "Borrador inicial"),
+    (0, ("ong", "30-12345678-9"), 50, OfferStatus.DRAFT, "representante.ong", "Borrador inicial"),
     # E3 lots (idx 3,4) - validated
-    (3, ("ong", "30-12345678-9"), 300, OfferStatus.VALIDATED, "rep_cruz_roja", "Lote inicial"),
+    (3, ("ong", "30-12345678-9"), 300, OfferStatus.VALIDATED, "representante.ong", "Lote inicial"),
     (
         4,
         ("consortium", "Consorcio Delta"),
         30,
         OfferStatus.VALIDATED,
-        "rep_bomberos",
+        "representante.bomberos",
         "Equipo medico combinado",
     ),
     # E4 lots (idx 5,6,7,8) - adjudicated + one rejected
@@ -354,7 +395,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
         ("ong", "30-23456789-0"),
         1500,
         OfferStatus.ADJUDICATED,
-        "rep_caritas",
+        "representante.caritas",
         "Asignado por coordinador",
     ),
     (
@@ -362,7 +403,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
         ("consortium", "Consorcio Delta"),
         8000,
         OfferStatus.ADJUDICATED,
-        "rep_bomberos",
+        "representante.bomberos",
         "Asignado por coordinador",
     ),
     (
@@ -370,7 +411,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
         ("ong", "30-34567890-1"),
         400,
         OfferStatus.ADJUDICATED,
-        "rep_msf",
+        "representante.msf",
         "Asignado por coordinador",
     ),
     (
@@ -378,7 +419,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
         ("ong", "30-12345678-9"),
         80,
         OfferStatus.REJECTED,
-        "rep_cruz_roja",
+        "representante.ong",
         "Fuera de ventana operativa",
     ),
 ]
@@ -390,7 +431,7 @@ OFFER_VERSIONS: list[tuple[int, int, dict[str, Any], str]] = [
         5,
         1,
         {"quantity_committed": 300, "notes": "Lote inicial", "status": "submitted", "version": 1},
-        "rep_cruz_roja",
+        "representante.ong",
     ),
     (
         5,
@@ -401,7 +442,7 @@ OFFER_VERSIONS: list[tuple[int, int, dict[str, Any], str]] = [
             "status": "validated",
             "version": 2,
         },
-        "rep_cruz_roja",
+        "representante.ong",
     ),
     (
         0,
@@ -412,7 +453,7 @@ OFFER_VERSIONS: list[tuple[int, int, dict[str, Any], str]] = [
             "status": "submitted",
             "version": 1,
         },
-        "rep_cruz_roja",
+        "representante.ong",
     ),
     (
         0,
@@ -423,7 +464,7 @@ OFFER_VERSIONS: list[tuple[int, int, dict[str, Any], str]] = [
             "status": "submitted",
             "version": 2,
         },
-        "rep_cruz_roja",
+        "representante.ong",
     ),
 ]
 
@@ -480,7 +521,7 @@ class Command(BaseCommand):
 
         descriptions = [_emergency_description(e) for e in EMERGENCIES]
         ong_tax_ids = [o["tax_id"] for o in ONGS]
-        usernames = [u["username"] for u in DEMO_USERS]
+        usernames = [u["username"] for u in DEMO_USERS] + list(LEGACY_USERNAMES)
         muni_names = [m["name"] for m in MUNICIPALITIES]
 
         seed_emergencies = Emergency.objects.filter(description__in=descriptions)
@@ -544,7 +585,7 @@ class Command(BaseCommand):
             obj, created = User.objects.get_or_create(
                 username=spec["username"],
                 defaults={
-                    "email": f"{spec['username']}@rescuesync.demo",
+                    "email": spec["email"],
                     "first_name": spec["first_name"],
                     "last_name": spec["last_name"],
                     "is_staff": is_superuser,
@@ -559,6 +600,7 @@ class Command(BaseCommand):
             obj.role = effective_role
             obj.municipality = municipalities.get(muni_name) if muni_name else None
             obj.ong = ongs.get(ong_tax) if ong_tax else None
+            obj.email = spec["email"]
             obj.first_name = spec["first_name"]
             obj.last_name = spec["last_name"]
             obj.is_staff = is_superuser
@@ -731,7 +773,7 @@ class Command(BaseCommand):
                     f"Note: {err_count} ProcessInstance(s) have status=error. "
                     "This is expected when Bonita is not running locally "
                     "(apps.bonita.services.start_emergency_process is best-effort). "
-                    "Start Bonita and re-run `make seed --reset` to get status=started."
+                    "Start Bonita and re-run `make seed-reset` to get status=started."
                 )
             )
         self.stdout.write(self.style.SUCCESS("=" * 60))
