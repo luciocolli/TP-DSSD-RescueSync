@@ -62,6 +62,66 @@
       <enabled>true</enabled>
       <password encrypted="false">bpm</password>
     </user>
+    <user userName="operador.quilmes">
+      <firstName>Roberto</firstName>
+      <lastName>Suarez</lastName>
+      <title>Mr</title>
+      <jobTitle>Operador Municipal</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>operador@quilmes.gov.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+    <user userName="operador.pergamino">
+      <firstName>Lucia</firstName>
+      <lastName>Fernandez</lastName>
+      <title>Mrs</title>
+      <jobTitle>Operador Municipal</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>operador@pergamino.gov.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+    <user userName="representante.caritas">
+      <firstName>Patricia</firstName>
+      <lastName>Vidal</lastName>
+      <title>Mrs</title>
+      <jobTitle>Representante de ONG</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>representante@caritas.org.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+    <user userName="representante.msf">
+      <firstName>Sofia</firstName>
+      <lastName>Ruiz</lastName>
+      <title>Mrs</title>
+      <jobTitle>Representante de ONG</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>representante@msf.org.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
+    <user userName="representante.bomberos">
+      <firstName>Javier</firstName>
+      <lastName>Acosta</lastName>
+      <title>Mr</title>
+      <jobTitle>Representante de ONG</jobTitle>
+      <personalData/>
+      <professionalData>
+        <email>representante@bomberoslaplata.org.ar</email>
+      </professionalData>
+      <enabled>true</enabled>
+      <password encrypted="false">bpm</password>
+    </user>
   </users>
   <roles>
     <role name="operador_municipal">
@@ -136,6 +196,36 @@
       <userName>auditor.directivo</userName>
       <roleName>auditor_directivo</roleName>
       <groupName>rescuesync</groupName>
+    </membership>
+    <membership>
+      <userName>operador.quilmes</userName>
+      <roleName>operador_municipal</roleName>
+      <groupName>municipios</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
+    </membership>
+    <membership>
+      <userName>operador.pergamino</userName>
+      <roleName>operador_municipal</roleName>
+      <groupName>municipios</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
+    </membership>
+    <membership>
+      <userName>representante.caritas</userName>
+      <roleName>representante_ong</roleName>
+      <groupName>ongs_rescatistas</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
+    </membership>
+    <membership>
+      <userName>representante.msf</userName>
+      <roleName>representante_ong</roleName>
+      <groupName>ongs_rescatistas</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
+    </membership>
+    <membership>
+      <userName>representante.bomberos</userName>
+      <roleName>representante_ong</roleName>
+      <groupName>ongs_rescatistas</groupName>
+      <groupParentPath>/rescuesync</groupParentPath>
     </membership>
   </memberships>
 </organization:Organization>
