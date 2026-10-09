@@ -11,6 +11,8 @@ from apps.accounts.rbac import ROLE_OPERADOR
 from apps.emergencies.forms import EmergencyForm
 from apps.geo.models import Locality, Province
 
+HTMX = {"HX-Request": "true"}
+
 FIXTURE = {
     "provinces": [
         {"id": "06", "name": "Buenos Aires"},
@@ -66,7 +68,7 @@ def test_load_georef_updates_names(fixture_file):
 def test_locality_options_filters_by_province(client, geo):
     user = User.objects.create_user(username="op", password="x", role=ROLE_OPERADOR)
     client.force_login(user)
-    response = client.get(reverse("geo:localities"), {"province": geo["ba"].pk})
+    response = client.get(reverse("geo:localities"), {"province": geo["ba"].pk}, headers=HTMX)
     body = response.content.decode()
     assert response.status_code == 200
     assert "La Plata" in body and "Tolosa" in body
@@ -77,14 +79,26 @@ def test_locality_options_filters_by_province(client, geo):
 def test_locality_options_without_province_is_empty(client, geo):
     user = User.objects.create_user(username="op", password="x", role=ROLE_OPERADOR)
     client.force_login(user)
-    body = client.get(reverse("geo:localities")).content.decode()
+    body = client.get(reverse("geo:localities"), headers=HTMX).content.decode()
     assert "La Plata" not in body and "Rosario" not in body
 
 
 @pytest.mark.django_db
 def test_locality_options_requires_login(client, geo):
-    response = client.get(reverse("geo:localities"), {"province": geo["ba"].pk})
+    response = client.get(reverse("geo:localities"), {"province": geo["ba"].pk}, headers=HTMX)
     assert response.status_code == 302
+
+
+@pytest.mark.django_db
+def test_locality_options_without_htmx_header_is_404_when_logged_in(client_as, operador, geo):
+    response = client_as(operador).get(reverse("geo:localities"), {"province": geo["ba"].pk})
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_locality_options_without_htmx_header_is_404_for_anonymous(client, geo):
+    response = client.get(reverse("geo:localities"), {"province": geo["ba"].pk})
+    assert response.status_code == 404
 
 
 def _payload(province, locality):
@@ -125,7 +139,7 @@ def test_emergency_form_requires_locality(geo):
 def test_locality_options_invalid_province_is_empty(client, geo, value):
     user = User.objects.create_user(username="op", password="x", role=ROLE_OPERADOR)
     client.force_login(user)
-    body = client.get(reverse("geo:localities"), {"province": value}).content.decode()
+    body = client.get(reverse("geo:localities"), {"province": value}, headers=HTMX).content.decode()
     assert '<option value="">' in body
     assert body.count("<option") == 1
 

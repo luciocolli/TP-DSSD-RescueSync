@@ -1,4 +1,4 @@
-"""View decorators and DRF permissions for RBAC."""
+"""View decorators (RBAC and HTMX-only partials) and DRF permissions for RBAC."""
 
 from __future__ import annotations
 
@@ -6,8 +6,21 @@ from functools import wraps
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
 
 from .rbac import ALL_ROLES, user_has_role
+
+
+def htmx_only(view_func):
+    """HTMX partials are fragments, not pages: direct (non-HTMX) requests get a 404."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if request.headers.get("HX-Request") != "true":
+            raise Http404
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
 
 
 def role_required(*roles: str):

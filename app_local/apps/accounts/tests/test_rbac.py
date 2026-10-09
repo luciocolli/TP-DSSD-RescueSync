@@ -1,15 +1,15 @@
-"""RBAC helpers: groups, user_has_role, role_required and the DRF IsInRole permission."""
+"""RBAC helpers (groups, user_has_role, role_required, DRF IsInRole) and htmx_only."""
 
 import pytest
 from django.contrib.auth.models import AnonymousUser, Group
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.test import RequestFactory
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory, force_authenticate
 from rest_framework.views import APIView
 
-from apps.accounts.decorators import IsInRole, role_required
+from apps.accounts.decorators import IsInRole, htmx_only, role_required
 from apps.accounts.rbac import (
     ALL_ROLES,
     ROLE_AUDITOR,
@@ -118,6 +118,30 @@ def test_role_required_over_http_allowed_is_200(client_as, auditor):
 @pytest.mark.django_db
 def test_role_required_over_http_denied_is_403(client_as, operador):
     assert client_as(operador).get("/bonita/cases/").status_code == 403
+
+
+# ---- htmx_only ----
+
+
+@htmx_only
+def _partial(request):
+    return HttpResponse("fragment")
+
+
+def test_htmx_only_raises_404_without_header():
+    with pytest.raises(Http404):
+        _partial(RequestFactory().get("/partial/"))
+
+
+def test_htmx_only_raises_404_when_header_is_not_true():
+    with pytest.raises(Http404):
+        _partial(RequestFactory().get("/partial/", HTTP_HX_REQUEST="false"))
+
+
+def test_htmx_only_passes_through_htmx_requests():
+    response = _partial(RequestFactory().get("/partial/", HTTP_HX_REQUEST="true"))
+    assert response.status_code == 200
+    assert response.content == b"fragment"
 
 
 # ---- IsInRole (DRF) ----

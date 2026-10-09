@@ -3,9 +3,12 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
+from apps.accounts.decorators import htmx_only
+
 from .models import Locality
 
 
+@htmx_only
 @login_required
 def locality_options(request):
     province_id = request.GET.get("province", "")
