@@ -28,12 +28,6 @@ class Offer(models.Model):
         related_name="offers",
         help_text="ONG que crea la oferta (la del usuario que la carga).",
     )
-    partner_ongs = models.ManyToManyField(
-        "organizations.ONG",
-        blank=True,
-        related_name="partner_offers",
-        help_text="Otras ONGs que participan en la oferta (consorcio).",
-    )
     quantity_committed = models.PositiveIntegerField()
     notes = models.CharField(max_length=200, blank=True)
     status = models.CharField(
@@ -68,9 +62,6 @@ class Offer(models.Model):
             "notes": self.notes,
             "status": self.status,
             "version": self.version,
-            "partner_ong_ids": sorted(self.partner_ongs.values_list("pk", flat=True))
-            if self.pk
-            else [],
         }
 
 

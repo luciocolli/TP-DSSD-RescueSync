@@ -56,13 +56,12 @@ def test_schema_endpoints_are_not_exposed_when_debug_is_off(client):
 
 
 @pytest.fixture
-def populated(offer, other_ong, rep_ong):
+def populated(offer, rep_ong):
     """One row for each interesting model so changelists render real rows."""
     ProcessInstance.objects.create(emergency=offer.lot.emergency, bonita_case_id="1")
     OfferVersion.objects.create(offer=offer, version_number=1, snapshot={}, changed_by=rep_ong)
     Certification.objects.create(ong=offer.ong, certification_type="Rescate")
     InventoryItem.objects.create(ong=offer.ong, resource_type="agua")
-    offer.partner_ongs.add(other_ong)
 
 
 REGISTERED_MODELS = sorted(

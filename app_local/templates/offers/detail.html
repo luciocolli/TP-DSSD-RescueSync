@@ -23,8 +23,8 @@
 <div class="card card-body mb-6 text-sm text-slate-700">
   <div><span class="text-slate-500">ONG:</span> <span class="font-medium">{{ offer.ong.name }}</span></div>
   <div>
-    <span class="text-slate-500">Organizaciones participantes:</span>
-    {% for p in offer.partner_ongs.all %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% empty %}ninguna{% endfor %}
+    <span class="text-slate-500">Otras ONGs en la emergencia:</span>
+    {% for p in other_ongs %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% empty %}ninguna{% endfor %}
   </div>
 </div>
 

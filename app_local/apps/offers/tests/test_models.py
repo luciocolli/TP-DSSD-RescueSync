@@ -4,7 +4,6 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from apps.offers.models import Offer, OfferStatus, OfferVersion
-from apps.organizations.models import ONG
 
 pytestmark = pytest.mark.django_db
 
@@ -26,7 +25,7 @@ def test_offer_get_absolute_url(offer):
     assert offer.get_absolute_url() == f"/offers/{offer.pk}/"
 
 
-def test_snapshot_without_pk_has_no_partners(lot, ong, rep_ong):
+def test_snapshot_without_pk(lot, ong, rep_ong):
     unsaved = Offer(
         lot=lot, ong=ong, quantity_committed=7, notes="n", submitted_by=rep_ong, status="draft"
     )
@@ -35,15 +34,12 @@ def test_snapshot_without_pk_has_no_partners(lot, ong, rep_ong):
         "notes": "n",
         "status": "draft",
         "version": 1,
-        "partner_ong_ids": [],
     }
 
 
-def test_snapshot_with_pk_and_sorted_partner_ids(offer):
-    partners = [ONG.objects.create(name=f"P{i}") for i in range(3)]
-    offer.partner_ongs.add(partners[2], partners[0], partners[1])
+def test_snapshot_with_pk_has_no_partner_ids(offer):
     snap = offer.snapshot()
-    assert snap["partner_ong_ids"] == sorted(p.pk for p in partners)
+    assert "partner_ong_ids" not in snap
     assert snap["quantity_committed"] == 10
     assert snap["status"] == "submitted"
 

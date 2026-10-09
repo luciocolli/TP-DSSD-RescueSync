@@ -1,4 +1,4 @@
-"""Offer creation: owner ONG comes from the user; partner ONGs are tagged on the form."""
+"""Offer creation: owner ONG comes from the user; offers carry no partner ONGs."""
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -33,44 +33,52 @@ def rep_beta(ongs):
 
 
 def _post_data(lot, **extra):
-    return {"lot": lot.pk, "quantity_committed": 10, "notes": "", **extra}
+    return {
+        "emergency": lot.emergency_id,
+        "lot": lot.pk,
+        "quantity_committed": 10,
+        "notes": "",
+        **extra,
+    }
 
 
-def test_form_has_no_ong_or_consortium_field(rep_alfa):
+def test_form_has_no_ong_consortium_or_partner_field(rep_alfa):
     fields = OfferForm(user=rep_alfa).fields
     assert "ong" not in fields
     assert "consortium" not in fields
-    assert "partner_ongs" in fields
-
-
-def test_partner_choices_exclude_own_ong(rep_alfa, ongs):
-    queryset = OfferForm(user=rep_alfa).fields["partner_ongs"].queryset
-    assert set(queryset) == {ongs["Beta"], ongs["Gamma"]}
+    assert "partner_ongs" not in fields
+    assert set(fields) == {"emergency", "lot", "quantity_committed", "notes"}
 
 
 @pytest.mark.django_db
-def test_create_takes_ong_from_user_and_saves_partners(client, rep_alfa, ongs, lot):
+def test_form_emergency_and_lot_choices(rep_alfa, lot, make_emergency):
+    sibling = Lot.objects.create(
+        emergency=lot.emergency, resource_type="mantas", quantity_required=5
+    )
+    other_published = make_emergency(EmergencyStatus.LOTS_PUBLISHED)
+    Lot.objects.create(emergency=other_published, resource_type="agua", quantity_required=1)
+    for status in (EmergencyStatus.REGISTERED, EmergencyStatus.AWAITING_VALIDATION):
+        make_emergency(status)
+
+    unbound = OfferForm(user=rep_alfa)
+    assert set(unbound.fields["emergency"].queryset) == {lot.emergency, other_published}
+    assert not unbound.fields["lot"].queryset.exists()
+
+    bound = OfferForm(_post_data(lot), user=rep_alfa)
+    assert set(bound.fields["lot"].queryset) == {lot, sibling}
+
+
+@pytest.mark.django_db
+def test_create_takes_ong_from_user(client, rep_alfa, ongs, lot):
     client.force_login(rep_alfa)
     # A forged "ong" in POST must be ignored.
-    data = _post_data(lot, partner_ongs=[ongs["Beta"].pk, ongs["Gamma"].pk], ong=ongs["Beta"].pk)
-    response = client.post(reverse("offers:create"), data)
+    response = client.post(reverse("offers:create"), _post_data(lot, ong=ongs["Beta"].pk))
     assert response.status_code == 302
     offer = Offer.objects.get()
     assert offer.ong == ongs["Alfa"]
     assert offer.submitted_by == rep_alfa
-    assert set(offer.partner_ongs.all()) == {ongs["Beta"], ongs["Gamma"]}
     version = OfferVersion.objects.get(offer=offer)
-    assert version.snapshot["partner_ong_ids"] == sorted([ongs["Beta"].pk, ongs["Gamma"].pk])
-
-
-@pytest.mark.django_db
-def test_create_rejects_own_ong_as_partner(client, rep_alfa, ongs, lot):
-    client.force_login(rep_alfa)
-    response = client.post(
-        reverse("offers:create"), _post_data(lot, partner_ongs=[ongs["Alfa"].pk])
-    )
-    assert response.status_code == 200
-    assert not Offer.objects.exists()
+    assert "partner_ong_ids" not in version.snapshot
 
 
 @pytest.mark.django_db
@@ -84,21 +92,14 @@ def test_representative_without_ong_is_blocked(client, lot):
 
 
 @pytest.mark.django_db
-def test_list_shows_own_and_participating_offers(client, rep_alfa, rep_beta, ongs, lot):
+def test_list_shows_only_own_offers(client, rep_alfa, rep_beta, ongs, lot):
     own = Offer.objects.create(
         lot=lot, ong=ongs["Alfa"], quantity_committed=1, submitted_by=rep_alfa
     )
-    joint = Offer.objects.create(
-        lot=lot, ong=ongs["Beta"], quantity_committed=2, submitted_by=rep_beta
-    )
-    joint.partner_ongs.add(ongs["Alfa"], ongs["Gamma"])
-    other = Offer.objects.create(
-        lot=lot, ong=ongs["Beta"], quantity_committed=3, submitted_by=rep_beta
-    )
+    Offer.objects.create(lot=lot, ong=ongs["Beta"], quantity_committed=3, submitted_by=rep_beta)
     client.force_login(rep_alfa)
     offers = list(client.get(reverse("offers:list")).context["offers"])
-    assert set(offers) == {own, joint}
-    assert other not in offers
+    assert offers == [own]
 
 
 @pytest.mark.django_db
@@ -141,7 +142,6 @@ def test_edit_ignores_forged_ong_and_keeps_lot(client, rep_alfa, ongs, offer_alf
         "ong": ongs["Beta"].pk,
         "quantity_committed": 99,
         "notes": "x",
-        "partner_ongs": [ongs["Gamma"].pk],
     }
     response = client.post(reverse("offers:edit", args=[offer_alfa.pk]), data)
     assert response.status_code == 302
@@ -150,7 +150,6 @@ def test_edit_ignores_forged_ong_and_keeps_lot(client, rep_alfa, ongs, offer_alf
     assert offer_alfa.lot == lot
     assert offer_alfa.quantity_committed == 99
     assert offer_alfa.version == 2
-    assert set(offer_alfa.partner_ongs.all()) == {ongs["Gamma"]}
 
 
 @pytest.mark.django_db
@@ -158,7 +157,10 @@ def test_owner_can_open_edit_form(client, rep_alfa, offer_alfa):
     client.force_login(rep_alfa)
     response = client.get(reverse("offers:edit", args=[offer_alfa.pk]))
     assert response.status_code == 200
-    assert response.context["form"].fields["lot"].disabled
+    fields = response.context["form"].fields
+    assert fields["lot"].disabled
+    assert fields["emergency"].disabled
+    assert fields["emergency"].initial == offer_alfa.lot.emergency_id
 
 
 @pytest.mark.django_db
@@ -167,38 +169,40 @@ def test_create_rejected_when_window_closed(client, rep_alfa, lot):
     lot.emergency.save()
     client.force_login(rep_alfa)
     response = client.post(reverse("offers:create"), _post_data(lot))
-    assert response.status_code == 302
+    assert response.status_code == 200
+    assert "emergency" in response.context["form"].errors
     assert not Offer.objects.exists()
 
 
 @pytest.mark.django_db
-def test_detail_404_for_unrelated_rep_200_for_partner(client, rep_beta, ongs, offer_alfa):
-    gamma_rep = User.objects.create_user(
-        username="rep_gamma", password="x", role=ROLE_ONG, ong=ongs["Gamma"]
+def test_create_rejects_lot_from_another_emergency(client, rep_alfa, lot, make_emergency):
+    foreign_lot = Lot.objects.create(
+        emergency=make_emergency(EmergencyStatus.LOTS_PUBLISHED),
+        resource_type="mantas",
+        quantity_required=5,
     )
-    offer_alfa.partner_ongs.add(ongs["Beta"])
-    url = reverse("offers:detail", args=[offer_alfa.pk])
-    client.force_login(gamma_rep)
-    assert client.get(url).status_code == 404
+    client.force_login(rep_alfa)
+    data = {**_post_data(lot), "lot": foreign_lot.pk}
+    response = client.post(reverse("offers:create"), data)
+    assert response.status_code == 200
+    assert "lot" in response.context["form"].errors
+    assert not Offer.objects.exists()
+
+
+@pytest.mark.django_db
+def test_detail_404_for_other_ong_rep(client, rep_beta, ongs, lot, offer_alfa):
+    # Even with its own offer on the same emergency, another ONG cannot open this offer.
+    Offer.objects.create(
+        lot=lot, ong=ongs["Beta"], quantity_committed=2, status="submitted", submitted_by=rep_beta
+    )
     client.force_login(rep_beta)
-    assert client.get(url).status_code == 200
+    assert client.get(reverse("offers:detail", args=[offer_alfa.pk])).status_code == 404
 
 
 @pytest.mark.django_db
 def test_detail_allowed_for_owner(client, rep_alfa, offer_alfa):
     client.force_login(rep_alfa)
     assert client.get(reverse("offers:detail", args=[offer_alfa.pk])).status_code == 200
-
-
-@pytest.mark.django_db
-def test_partner_choices_keep_current_inactive_partner(rep_alfa, ongs, offer_alfa):
-    ongs["Beta"].is_active = False
-    ongs["Beta"].save()
-    offer_alfa.partner_ongs.add(ongs["Beta"])
-    queryset = OfferForm(instance=offer_alfa, user=rep_alfa).fields["partner_ongs"].queryset
-    assert set(queryset) == {ongs["Beta"], ongs["Gamma"]}
-    # A new offer does not offer the inactive ONG.
-    assert set(OfferForm(user=rep_alfa).fields["partner_ongs"].queryset) == {ongs["Gamma"]}
 
 
 @pytest.mark.django_db

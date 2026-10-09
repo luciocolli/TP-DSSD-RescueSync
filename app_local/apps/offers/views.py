@@ -1,12 +1,15 @@
-"""Offer views: list, create, edit (within window), detail."""
+"""Offer views: list, create, edit (within window), detail, and two HTMX partials.
+
+The partials serve the offer form: the lot options of the selected emergency and the
+read-only panel with the other ONGs' offers on it.
+"""
 
 from django.contrib import messages
-from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
-from apps.accounts.decorators import role_required
-from apps.emergencies.models import EmergencyStatus
+from apps.accounts.decorators import htmx_only, role_required
+from apps.emergencies.models import Emergency, EmergencyStatus, Lot
 
 from .forms import OfferForm
 from .models import Offer, OfferStatus, OfferVersion
@@ -22,18 +25,52 @@ def _offer_editable(offer: Offer) -> bool:
 
 @role_required("representante_ong", "centro_coordinador", "auditor")
 def offer_list(request):
-    qs = (
-        Offer.objects.select_related("lot__emergency__locality__province", "ong", "submitted_by")
-        .prefetch_related("partner_ongs")
-        .all()
-    )
+    qs = Offer.objects.select_related(
+        "lot__emergency__locality__province", "ong", "submitted_by"
+    ).all()
     if request.user.is_representante_ong:
         if request.user.ong_id:
-            ong = request.user.ong
-            qs = qs.filter(Q(ong=ong) | Q(partner_ongs=ong)).distinct()
+            qs = qs.filter(ong=request.user.ong_id)
         else:
             qs = qs.none()
     return render(request, "offers/list.html", {"offers": qs})
+
+
+def _other_offers_context(emergency_id, user) -> dict:
+    """Context for the read-only panel: other ONGs' visible offers on the emergency."""
+    emergency_id = str(emergency_id or "")
+    if not emergency_id.isdigit():
+        return {"other_offers": None, "panel_emergency": None}
+    emergency = (
+        Emergency.objects.select_related("locality__province").filter(pk=int(emergency_id)).first()
+    )
+    if emergency is None:
+        return {"other_offers": None, "panel_emergency": None}
+    offers = emergency.visible_offers()
+    if user.ong_id:
+        offers = offers.exclude(ong=user.ong_id)
+    return {"other_offers": offers, "panel_emergency": emergency}
+
+
+@htmx_only
+@role_required("representante_ong")
+def other_offers(request):
+    """HTMX partial: refreshed when the rep picks an emergency on the offer form."""
+    context = _other_offers_context(request.GET.get("emergency"), request.user)
+    return render(request, "offers/_other_offers.html", context)
+
+
+@htmx_only
+@role_required("representante_ong")
+def lot_options(request):
+    """HTMX partial: lot options of the emergency picked on the offer form (if it takes offers)."""
+    emergency_id = request.GET.get("emergency", "")
+    lots = Lot.objects.none()
+    if emergency_id.isdigit():
+        lots = Lot.objects.filter(
+            emergency_id=int(emergency_id), emergency__status=EmergencyStatus.LOTS_PUBLISHED
+        )
+    return render(request, "offers/_lot_options.html", {"lots": lots})
 
 
 def _block_without_ong(request):
@@ -63,7 +100,6 @@ def offer_create(request):
             offer.submitted_by = request.user
             offer.status = OfferStatus.SUBMITTED
             offer.save()
-            form.save_m2m()
 
             OfferVersion.objects.create(
                 offer=offer,
@@ -75,30 +111,32 @@ def offer_create(request):
             return redirect(offer.get_absolute_url())
     else:
         form = OfferForm(user=request.user)
-    return render(request, "offers/form.html", {"form": form, "title": "Nueva oferta"})
+    emergency_id = form.data.get(form.add_prefix("emergency")) if form.is_bound else None
+    context = {"form": form, "title": "Nueva oferta"}
+    context.update(_other_offers_context(emergency_id, request.user))
+    return render(request, "offers/form.html", context)
 
 
 @role_required("representante_ong", "centro_coordinador", "auditor")
 def offer_detail(request, pk: int):
     offer = get_object_or_404(
-        Offer.objects.select_related("lot__emergency__locality__province", "ong").prefetch_related(
-            "partner_ongs"
-        ),
+        Offer.objects.select_related("lot__emergency__locality__province", "ong"),
         pk=pk,
     )
     user = request.user
-    if user.is_representante_ong:
-        is_owner = user.ong_id is not None and offer.ong_id == user.ong_id
-        is_partner = user.ong_id is not None and any(
-            p.pk == user.ong_id for p in offer.partner_ongs.all()
-        )
-        if not (is_owner or is_partner):
-            raise Http404
+    if user.is_representante_ong and (user.ong_id is None or offer.ong_id != user.ong_id):
+        raise Http404
     versions = offer.versions.select_related("changed_by").all()
+    other_ongs = offer.lot.emergency.partner_ongs.exclude(pk=offer.ong_id)
     return render(
         request,
         "offers/detail.html",
-        {"offer": offer, "versions": versions, "editable": _offer_editable(offer)},
+        {
+            "offer": offer,
+            "versions": versions,
+            "editable": _offer_editable(offer),
+            "other_ongs": other_ongs,
+        },
     )
 
 
@@ -119,7 +157,6 @@ def offer_edit(request, pk: int):
             offer = form.save(commit=False)
             offer.version += 1
             offer.save()
-            form.save_m2m()
             OfferVersion.objects.create(
                 offer=offer,
                 version_number=offer.version,
@@ -130,6 +167,6 @@ def offer_edit(request, pk: int):
             return redirect(offer.get_absolute_url())
     else:
         form = OfferForm(instance=offer, user=request.user)
-    return render(
-        request, "offers/form.html", {"form": form, "title": f"Editar oferta #{offer.pk}"}
-    )
+    context = {"form": form, "title": f"Editar oferta #{offer.pk}"}
+    context.update(_other_offers_context(offer.lot.emergency_id, request.user))
+    return render(request, "offers/form.html", context)

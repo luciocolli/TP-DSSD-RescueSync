@@ -1,23 +1,36 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="max-w-2xl mx-auto">
+<div class="max-w-5xl mx-auto">
   <div class="page-header">
     <h1 class="page-title">{{ title }}</h1>
   </div>
-  <form method="post" class="card card-body space-y-6">
-    {% csrf_token %}
-    {% include "_form_errors.html" %}
-    <div class="grid gap-4 sm:grid-cols-2">
-      {% include "_form_field.html" with field=form.lot wide=True %}
-      {% include "_form_field.html" with field=form.partner_ongs wide=True %}
-      {% include "_form_field.html" with field=form.quantity_committed %}
-      {% include "_form_field.html" with field=form.notes %}
-    </div>
-    <div class="form-actions">
-      <a href="{% url 'offers:list' %}" class="btn btn-secondary">Cancelar</a>
-      <button class="btn btn-primary">Guardar</button>
-    </div>
-  </form>
+  <div class="grid gap-6 lg:grid-cols-3">
+    <form method="post" class="card card-body space-y-6 lg:col-span-2">
+      {% csrf_token %}
+      {% include "_form_errors.html" %}
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "_form_field.html" with field=form.emergency %}
+        {% include "_form_field.html" with field=form.lot %}
+        {% include "_form_field.html" with field=form.quantity_committed %}
+        {% include "_form_field.html" with field=form.notes %}
+      </div>
+      <div class="form-actions">
+        <a href="{% url 'offers:list' %}" class="btn btn-secondary">Cancelar</a>
+        <button class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+    <aside class="card overflow-hidden self-start">
+      <div class="px-4 py-3 border-b border-slate-200">
+        <h2 class="card-title">Ofertas de otras ONGs en esta emergencia</h2>
+      </div>
+      <div id="other-offers"
+           hx-get="{% url 'offers:other_offers' %}"
+           hx-trigger="change from:#id_emergency"
+           hx-include="#id_emergency">
+        {% include "offers/_other_offers.html" %}
+      </div>
+    </aside>
+  </div>
 </div>
 {% endblock %}

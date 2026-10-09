@@ -37,15 +37,12 @@ def _get(emergency_id, token=TOKEN):
 # ---- OffersByEmergencyView ----
 
 
-def test_valid_token_returns_payload(lot, ong, rep_ong, other_ong):
+def test_valid_token_returns_payload(lot, ong, rep_ong):
     ong.tax_id = "30-11111111-1"
     ong.save()
-    other_ong.tax_id = "30-22222222-2"
-    other_ong.save()
     offer = Offer.objects.create(
         lot=lot, ong=ong, quantity_committed=30, status=OfferStatus.SUBMITTED, submitted_by=rep_ong
     )
-    offer.partner_ongs.add(other_ong)
     response = _get(lot.emergency_id)
     assert response.status_code == 200
     data = response.json()
@@ -64,8 +61,6 @@ def test_valid_token_returns_payload(lot, ong, rep_ong, other_ong):
             "ong_id": ong.pk,
             "ong_name": "ONG Demo",
             "ong_tax_id": "30-11111111-1",
-            "partner_ongs": ["ONG Otra"],
-            "partner_tax_ids": ["30-22222222-2"],
             "quantity_committed": 30,
             "version": 1,
             "status": "submitted",
@@ -151,7 +146,9 @@ def test_payload_covers_national_contract_keys(lot, ong, rep_ong):
     data = _get(lot.emergency_id).json()
     assert set(expected) <= set(data)
     assert set(expected["lots"][0]) <= set(data["lots"][0])
-    assert set(expected["offers"][0]) <= set(data["offers"][0])
+    # Offers no longer tag partner ONGs; the national API defaults partner_tax_ids to [].
+    optional_offer_keys = {"partner_ongs", "partner_tax_ids"}
+    assert set(expected["offers"][0]) - optional_offer_keys <= set(data["offers"][0])
 
 
 def test_emergency_without_offers_returns_empty_list(lot):

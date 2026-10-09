@@ -87,7 +87,6 @@ class OffersByEmergencyView(APIView):
                 quantity_committed__gte=1,
             )
             .select_related("lot", "ong")
-            .prefetch_related("partner_ongs")
             .order_by("pk")
         )
         if offer_status is not None:

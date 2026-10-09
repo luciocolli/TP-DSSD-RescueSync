@@ -13,6 +13,5 @@ class OfferVersionInline(admin.TabularInline):
 class OfferAdmin(admin.ModelAdmin):
     list_display = ("id", "lot", "ong", "quantity_committed", "status", "version")
     list_filter = ("status",)
-    search_fields = ("ong__name", "partner_ongs__name", "lot__emergency__description")
-    filter_horizontal = ("partner_ongs",)
+    search_fields = ("ong__name", "lot__emergency__description")
     inlines = [OfferVersionInline]

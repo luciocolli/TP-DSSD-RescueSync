@@ -258,18 +258,6 @@ INVENTORY: list[tuple[str, str, int]] = [
     ("30-45678901-2", "enfermeros", 10),
 ]
 
-# Offers can be tagged with partner ONGs. Each group: owner ONG + partner ONGs.
-PARTNER_GROUPS: dict[str, dict[str, Any]] = {
-    "Consorcio Buenos Aires Solidaria": {
-        "owner_tax_id": "30-12345678-9",
-        "partner_tax_ids": ["30-23456789-0", "30-34567890-1"],
-    },
-    "Consorcio Delta": {
-        "owner_tax_id": "30-45678901-2",
-        "partner_tax_ids": ["30-12345678-9", "30-23456789-0"],
-    },
-}
-
 # Emergencies cover all statuses that the dashboard buckets render meaningfully.
 EMERGENCIES: list[dict[str, Any]] = [
     {
@@ -339,16 +327,14 @@ LOTS: list[tuple[int, str, int, str]] = [
     (4, "alimentos", 300, "Reposicion post-incendio"),
 ]
 
-# Offers: (lot_index_in_LOTS, provider_tuple, quantity_committed, status, submitted_by_username, notes)
-# provider_tuple is ("ong", tax_id) or ("consortium", partner group name): the group owner
-# ONG creates the offer and the group partners are tagged as partner_ongs.
-# submitted_by_username must be a representante_ong that owns the lead ONG
-# (for consortium offers, the lead's rep is the natural submitter).
-OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
+# Offers: (lot_index_in_LOTS, owner_tax_id, quantity_committed, status, submitted_by_username, notes)
+# submitted_by_username must be a representante_ong of the owner ONG. Offers do not tag partner
+# ONGs: the consortium is implicit, the ONGs with offers on the same emergency.
+OFFERS: list[tuple[int, str, int, str, str, str]] = [
     # E2 lots (idx 0,1,2) - submitted/draft/withdrawn on open emergencies
     (
         0,
-        ("ong", "30-12345678-9"),
+        "30-12345678-9",
         500,
         OfferStatus.SUBMITTED,
         "representante.ong",
@@ -356,7 +342,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
     ),
     (
         0,
-        ("ong", "30-34567890-1"),
+        "30-34567890-1",
         200,
         OfferStatus.WITHDRAWN,
         "representante.msf",
@@ -364,7 +350,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
     ),
     (
         1,
-        ("ong", "30-34567890-1"),
+        "30-34567890-1",
         2000,
         OfferStatus.SUBMITTED,
         "representante.msf",
@@ -372,18 +358,18 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
     ),
     (
         2,
-        ("consortium", "Consorcio Buenos Aires Solidaria"),
+        "30-12345678-9",
         150,
         OfferStatus.SUBMITTED,
         "representante.ong",
         "Logistica conjunta",
     ),
-    (0, ("ong", "30-12345678-9"), 50, OfferStatus.DRAFT, "representante.ong", "Borrador inicial"),
+    (0, "30-12345678-9", 50, OfferStatus.DRAFT, "representante.ong", "Borrador inicial"),
     # E3 lots (idx 3,4) - validated
-    (3, ("ong", "30-12345678-9"), 300, OfferStatus.VALIDATED, "representante.ong", "Lote inicial"),
+    (3, "30-12345678-9", 300, OfferStatus.VALIDATED, "representante.ong", "Lote inicial"),
     (
         4,
-        ("consortium", "Consorcio Delta"),
+        "30-45678901-2",
         30,
         OfferStatus.VALIDATED,
         "representante.bomberos",
@@ -392,7 +378,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
     # E4 lots (idx 5,6,7,8) - adjudicated + one rejected
     (
         5,
-        ("ong", "30-23456789-0"),
+        "30-23456789-0",
         1500,
         OfferStatus.ADJUDICATED,
         "representante.caritas",
@@ -400,7 +386,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
     ),
     (
         6,
-        ("consortium", "Consorcio Delta"),
+        "30-45678901-2",
         8000,
         OfferStatus.ADJUDICATED,
         "representante.bomberos",
@@ -408,7 +394,7 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
     ),
     (
         7,
-        ("ong", "30-34567890-1"),
+        "30-34567890-1",
         400,
         OfferStatus.ADJUDICATED,
         "representante.msf",
@@ -416,11 +402,20 @@ OFFERS: list[tuple[int, tuple[str, str], int, str, str, str]] = [
     ),
     (
         8,
-        ("ong", "30-12345678-9"),
+        "30-12345678-9",
         80,
         OfferStatus.REJECTED,
         "representante.ong",
         "Fuera de ventana operativa",
+    ),
+    # Appended last so OFFER_VERSIONS indices stay stable: a third ONG on the open E2 emergency.
+    (
+        1,
+        "30-23456789-0",
+        1500,
+        OfferStatus.SUBMITTED,
+        "representante.caritas",
+        "Bidones desde deposito Quilmes",
     ),
 ]
 
@@ -675,15 +670,9 @@ class Command(BaseCommand):
 
     def _seed_offers(self, lots, ongs, users) -> list[Offer]:
         out: list[Offer] = []
-        for lot_idx, (provider_kind, provider_key), qty, status, submitter, notes in OFFERS:
+        for lot_idx, owner_tax_id, qty, status, submitter, notes in OFFERS:
             lot = lots[lot_idx]
-            if provider_kind == "ong":
-                ong = ongs[provider_key]
-                partners = []
-            else:
-                group = PARTNER_GROUPS[provider_key]
-                ong = ongs[group["owner_tax_id"]]
-                partners = [ongs[tax_id] for tax_id in group["partner_tax_ids"]]
+            ong = ongs[owner_tax_id]
 
             obj = Offer.objects.filter(
                 lot=lot,
@@ -704,7 +693,6 @@ class Command(BaseCommand):
                     submitted_by=users[submitter],
                     submitted_at=timezone.now() if status != OfferStatus.DRAFT else None,
                 )
-            obj.partner_ongs.set(partners)
             out.append(obj)
             self._log("Offer", obj, created)
         return out

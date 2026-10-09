@@ -5,24 +5,22 @@ from django.urls import reverse
 
 from apps.emergencies.models import EmergencyStatus
 from apps.offers.models import Offer, OfferStatus, OfferVersion
-from apps.organizations.models import ONG
 
 pytestmark = pytest.mark.django_db
 
 
-@pytest.fixture
-def partners(db):
-    return [ONG.objects.create(name=n) for n in ("Beta", "Gamma")]
-
-
 def _data(lot, **extra):
-    return {"lot": lot.pk, "quantity_committed": 10, "notes": "", **extra}
+    return {
+        "emergency": lot.emergency_id,
+        "lot": lot.pk,
+        "quantity_committed": 10,
+        "notes": "",
+        **extra,
+    }
 
 
-def test_create_writes_version_one_with_snapshot(client_as, rep_ong, lot, partners):
-    response = client_as(rep_ong).post(
-        reverse("offers:create"), _data(lot, partner_ongs=[p.pk for p in partners])
-    )
+def test_create_writes_version_one_with_snapshot(client_as, rep_ong, lot):
+    response = client_as(rep_ong).post(reverse("offers:create"), _data(lot))
     offer = Offer.objects.get()
     version = OfferVersion.objects.get(offer=offer)
     assert response.status_code == 302
@@ -34,17 +32,16 @@ def test_create_writes_version_one_with_snapshot(client_as, rep_ong, lot, partne
         "notes": "",
         "status": "submitted",
         "version": 1,
-        "partner_ong_ids": sorted(p.pk for p in partners),
     }
 
 
-def test_edit_bumps_version_and_snapshots_partners(client_as, rep_ong, offer, lot, partners):
+def test_edit_bumps_version_and_snapshots(client_as, rep_ong, offer, lot):
     OfferVersion.objects.create(
         offer=offer, version_number=1, snapshot=offer.snapshot(), changed_by=rep_ong
     )
     response = client_as(rep_ong).post(
         reverse("offers:edit", args=[offer.pk]),
-        _data(lot, quantity_committed=25, partner_ongs=[partners[0].pk]),
+        _data(lot, quantity_committed=25),
     )
     offer.refresh_from_db()
     assert response.status_code == 302
@@ -53,7 +50,7 @@ def test_edit_bumps_version_and_snapshots_partners(client_as, rep_ong, offer, lo
     latest = offer.versions.first()
     assert latest.version_number == 2
     assert latest.snapshot["quantity_committed"] == 25
-    assert latest.snapshot["partner_ong_ids"] == [partners[0].pk]
+    assert set(latest.snapshot) == {"quantity_committed", "notes", "status", "version"}
     assert offer.versions.count() == 2
 
 

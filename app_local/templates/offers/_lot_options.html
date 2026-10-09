@@ -1,0 +1,8 @@
+{% comment %}
+HTMX partial of offers:lot_options: lot options of the emergency picked on the offer form.
+Context: lots (empty when no emergency is selected or it no longer takes offers).
+{% endcomment %}
+<option value="">Selecciona un lote</option>
+{% for lot in lots %}
+  <option value="{{ lot.pk }}">{{ lot.get_resource_type_display }} x{{ lot.quantity_required }}</option>
+{% endfor %}

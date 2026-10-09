@@ -18,8 +18,7 @@ def _api(user=None):
     return client
 
 
-def test_offer_serializer_shape_and_partner_names(offer, other_ong):
-    offer.partner_ongs.add(other_ong)
+def test_offer_serializer_shape(offer):
     data = OfferSerializer(offer).data
     assert set(data) == {
         "id",
@@ -27,7 +26,6 @@ def test_offer_serializer_shape_and_partner_names(offer, other_ong):
         "emergency_id",
         "ong",
         "ong_name",
-        "partner_ongs",
         "quantity_committed",
         "notes",
         "status",
@@ -36,12 +34,10 @@ def test_offer_serializer_shape_and_partner_names(offer, other_ong):
         "submitted_at",
     }
     assert data["ong_name"] == "ONG Demo"
-    assert data["partner_ongs"] == ["ONG Otra"]
     assert data["emergency_id"] == offer.lot.emergency_id
 
 
-def test_consolidated_serializer_shape(offer, other_ong):
-    offer.partner_ongs.add(other_ong)
+def test_consolidated_serializer_shape(offer):
     data = ConsolidatedOfferSerializer(offer).data
     assert set(data) == {
         "id",
@@ -50,15 +46,12 @@ def test_consolidated_serializer_shape(offer, other_ong):
         "ong_id",
         "ong_name",
         "ong_tax_id",
-        "partner_ongs",
-        "partner_tax_ids",
         "quantity_committed",
         "version",
         "status",
     }
     assert data["resource_type"] == "agua"
     assert data["ong_id"] == offer.ong_id
-    assert data["partner_ongs"] == ["ONG Otra"]
 
 
 def test_list_requires_authentication(offer):

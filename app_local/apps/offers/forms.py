@@ -1,42 +1,73 @@
 from django import forms
-from django.db.models import Q
+from django.urls import reverse
 
 from apps.accounts.forms import StyledMixin
-from apps.organizations.models import ONG
+from apps.emergencies.models import Emergency, EmergencyStatus, Lot
 
 from .models import Offer
 
 
 class OfferForm(StyledMixin, forms.ModelForm):
-    """Offer form. The owning ONG is never chosen here: it comes from the user."""
+    """Offer form. The owning ONG is never chosen here: it comes from the user.
+
+    The lot is a dependent Emergency -> Lot select: picking an emergency loads (HTMX) only
+    that emergency's lots and refreshes the read-only panel with the other ONGs' offers on
+    it. Only emergencies accepting offers (lots published) are listed.
+    """
+
+    emergency = forms.ModelChoiceField(
+        queryset=Emergency.objects.filter(status=EmergencyStatus.LOTS_PUBLISHED).select_related(
+            "municipality", "locality__province"
+        ),
+        label="Emergencia",
+        empty_label="Selecciona una emergencia",
+        error_messages={"invalid_choice": "La emergencia ya no recibe ofertas."},
+    )
 
     class Meta:
         model = Offer
-        fields = ("lot", "partner_ongs", "quantity_committed", "notes")
+        fields = ("emergency", "lot", "quantity_committed", "notes")
         labels = {
             "lot": "Lote",
-            "partner_ongs": "Organizaciones participantes",
             "quantity_committed": "Cantidad comprometida",
             "notes": "Notas",
         }
-        help_texts = {
-            "partner_ongs": "Otras ONGs que participan en esta oferta. Ctrl/Cmd para elegir varias.",
-        }
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 2}),
-            "partner_ongs": forms.SelectMultiple(attrs={"size": 5}),
         }
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = user
-        owner_id = self.instance.ong_id or user.ong_id
-        # Active ONGs, plus current partners even if they were deactivated since.
-        allowed = Q(is_active=True)
+        emergency_field = self.fields["emergency"]
+        emergency_field.widget.attrs.update(
+            {
+                "hx-get": reverse("offers:lot_options"),
+                "hx-target": "#id_lot",
+                "hx-swap": "innerHTML",
+                "hx-trigger": "change",
+            }
+        )
+        lot_field = self.fields["lot"]
+        lot_field.empty_label = "Selecciona un lote"
+        lot_field.label_from_instance = lambda lot: (
+            f"{lot.get_resource_type_display()} x{lot.quantity_required}"
+        )
+        emergency_id = self._selected_emergency_id()
+        if emergency_id is not None:
+            lot_field.queryset = Lot.objects.filter(emergency_id=emergency_id)
+        else:
+            lot_field.queryset = Lot.objects.none()
         if self.instance.pk:
-            allowed |= Q(pk__in=self.instance.partner_ongs.values("pk"))
-        self.fields["partner_ongs"].queryset = ONG.objects.filter(allowed).exclude(pk=owner_id)
-        self.fields["partner_ongs"].required = False
+            # Emergency and lot cannot change once the offer exists; disabled fields ignore POST.
+            emergency_field.initial = emergency_id
+            emergency_field.disabled = True
+            lot_field.disabled = True
+
+    def _selected_emergency_id(self):
         if self.instance.pk:
-            # The lot cannot change once the offer exists; disabled fields ignore POST data.
-            self.fields["lot"].disabled = True
+            return self.instance.lot.emergency_id
+        if self.is_bound:
+            value = self.data.get(self.add_prefix("emergency"), "")
+            return int(value) if str(value).isdigit() else None
+        return None

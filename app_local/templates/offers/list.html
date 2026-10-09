@@ -13,7 +13,7 @@
     <a href="{% url 'offers:detail' o.pk %}" class="list-row">
       <div class="min-w-0">
         <div class="font-medium text-slate-900 break-words">
-          {{ o.ong.name }}{% if o.partner_ongs.all %} + {% for p in o.partner_ongs.all %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+          {{ o.ong.name }}
           <span class="ml-1 text-xs font-normal text-slate-400">v{{ o.version }}</span>
         </div>
         <div class="text-sm text-slate-500 break-words">
