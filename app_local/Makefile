@@ -17,9 +17,12 @@ seed:
 	uv run python manage.py load_georef
 	uv run python manage.py seed_demo
 
+# Wipes every row in the database (tables and migrations stay), then reloads the seed.
 seed-reset:
+	uv run python manage.py flush --no-input
+	uv run python manage.py migrate
 	uv run python manage.py load_georef
-	uv run python manage.py seed_demo --reset
+	uv run python manage.py seed_demo
 
 run:
 	uv run python manage.py runserver
