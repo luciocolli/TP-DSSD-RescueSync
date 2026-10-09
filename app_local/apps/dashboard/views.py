@@ -3,11 +3,11 @@
 Read-only aggregations across emergencies, offers, ONGs.
 """
 
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import render
 
 from apps.accounts.decorators import role_required
-from apps.emergencies.models import Emergency, EmergencyStatus, Lot
+from apps.emergencies.models import VISIBLE_OFFER_STATUSES, Emergency, EmergencyStatus, Lot
 from apps.offers.models import Offer, OfferStatus
 from apps.organizations.models import ONG
 
@@ -27,9 +27,21 @@ def dashboard_home(request):
     total_ongs = ONG.objects.filter(is_active=True).count()
     total_offers = Offer.objects.count()
     total_lots = Lot.objects.count()
-    offers_with_partners = Offer.objects.filter(partner_ongs__isnull=False).distinct().count()
-    offers_with_partners_pct = (
-        round(100 * offers_with_partners / total_offers, 1) if total_offers else 0
+    # Consortium resolution: emergencies covered by visible offers from 2+ distinct ONGs,
+    # over the emergencies with at least one visible offer.
+    ongs_per_emergency = Emergency.objects.annotate(
+        ong_count=Count(
+            "lots__offers__ong",
+            filter=Q(lots__offers__status__in=VISIBLE_OFFER_STATUSES),
+            distinct=True,
+        )
+    )
+    emergencies_with_offers = ongs_per_emergency.filter(ong_count__gte=1).count()
+    multi_ong_emergencies = ongs_per_emergency.filter(ong_count__gte=2).count()
+    multi_ong_emergencies_pct = (
+        round(100 * multi_ong_emergencies / emergencies_with_offers, 1)
+        if emergencies_with_offers
+        else 0
     )
 
     context = {
@@ -39,7 +51,7 @@ def dashboard_home(request):
         "total_ongs": total_ongs,
         "total_offers": total_offers,
         "total_lots": total_lots,
-        "offers_with_partners": offers_with_partners,
-        "offers_with_partners_pct": offers_with_partners_pct,
+        "multi_ong_emergencies": multi_ong_emergencies,
+        "multi_ong_emergencies_pct": multi_ong_emergencies_pct,
     }
     return render(request, "dashboard/home.html", context)

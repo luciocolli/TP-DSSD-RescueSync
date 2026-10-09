@@ -8,7 +8,6 @@ from apps.accounts.rbac import ROLE_OPERADOR
 from apps.dashboard.views import _bucket_by_status
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
 from apps.offers.models import Offer, OfferStatus
-from apps.organizations.models import ONG
 
 
 @pytest.fixture
@@ -88,42 +87,70 @@ def test_bucket_by_status_is_ordered_by_status_value(make_emergency):
     assert labels == ["Adjudicada", "Lotes publicados", "Registrada"]
 
 
+def _offer_on_new_emergency(make_emergency, ong, user, status=OfferStatus.SUBMITTED):
+    lot = Lot.objects.create(
+        emergency=make_emergency(EmergencyStatus.LOTS_PUBLISHED),
+        resource_type="agua",
+        quantity_required=10,
+    )
+    return Offer.objects.create(
+        lot=lot, ong=ong, quantity_committed=1, status=status, submitted_by=user
+    )
+
+
 @pytest.mark.django_db
-def test_partner_percentage_is_zero_without_offers(client_as, auditor):
+def test_multi_ong_metric_is_zero_without_offers(client_as, auditor):
     context = client_as(auditor).get(reverse("dashboard:home")).context
     assert context["total_offers"] == 0
-    assert context["offers_with_partners"] == 0
-    assert context["offers_with_partners_pct"] == 0
+    assert context["multi_ong_emergencies"] == 0
+    assert context["multi_ong_emergencies_pct"] == 0
 
 
 @pytest.mark.django_db
-def test_partner_percentage_counts_each_offer_once(
-    client_as, auditor, lot, ong, other_ong, operador
+def test_multi_ong_metric_counts_distinct_ongs_per_emergency(
+    client_as, auditor, make_emergency, lot, ong, other_ong, operador
 ):
-    third = ONG.objects.create(name="Tercera")
-    offers = [
-        Offer.objects.create(lot=lot, ong=ong, quantity_committed=n, submitted_by=operador)
-        for n in range(1, 5)
-    ]
-    # Two partners on one offer must still count as a single offer with partners.
-    offers[0].partner_ongs.add(other_ong, third)
+    # Same ONG twice on one emergency is not a multi-ONG emergency.
+    Offer.objects.create(
+        lot=lot, ong=ong, quantity_committed=1, status="submitted", submitted_by=operador
+    )
+    Offer.objects.create(
+        lot=lot, ong=ong, quantity_committed=2, status="validated", submitted_by=operador
+    )
+    # Drafts are not visible offers: they neither add ONGs nor count the emergency.
+    Offer.objects.create(
+        lot=lot, ong=other_ong, quantity_committed=3, status="draft", submitted_by=operador
+    )
+    _offer_on_new_emergency(make_emergency, ong, operador, status=OfferStatus.WITHDRAWN)
     context = client_as(auditor).get(reverse("dashboard:home")).context
-    assert context["total_offers"] == 4
-    assert context["offers_with_partners"] == 1
-    assert context["offers_with_partners_pct"] == 25.0
+    assert context["multi_ong_emergencies"] == 0
+    assert context["multi_ong_emergencies_pct"] == 0.0
+
+    Offer.objects.create(
+        lot=lot, ong=other_ong, quantity_committed=4, status="submitted", submitted_by=operador
+    )
+    context = client_as(auditor).get(reverse("dashboard:home")).context
+    assert context["multi_ong_emergencies"] == 1
+    assert context["multi_ong_emergencies_pct"] == 100.0
 
 
 @pytest.mark.django_db
-def test_partner_percentage_is_rounded_to_one_decimal(
-    client_as, auditor, lot, ong, other_ong, operador
+def test_multi_ong_metric_is_rounded_to_one_decimal(
+    client_as, auditor, make_emergency, ong, other_ong, operador
 ):
-    offers = [
-        Offer.objects.create(lot=lot, ong=ong, quantity_committed=n, submitted_by=operador)
-        for n in range(1, 4)
-    ]
-    offers[0].partner_ongs.add(other_ong)
+    joint = _offer_on_new_emergency(make_emergency, ong, operador)
+    Offer.objects.create(
+        lot=joint.lot,
+        ong=other_ong,
+        quantity_committed=1,
+        status="submitted",
+        submitted_by=operador,
+    )
+    _offer_on_new_emergency(make_emergency, ong, operador)
+    _offer_on_new_emergency(make_emergency, other_ong, operador)
     context = client_as(auditor).get(reverse("dashboard:home")).context
-    assert context["offers_with_partners_pct"] == 33.3
+    assert context["multi_ong_emergencies"] == 1
+    assert context["multi_ong_emergencies_pct"] == 33.3
 
 
 @pytest.mark.django_db

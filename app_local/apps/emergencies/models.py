@@ -5,6 +5,7 @@ Severity and disaster_type mirror the Bonita process variables.
 
 from __future__ import annotations
 
+from django.apps import apps
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
@@ -32,6 +33,11 @@ class EmergencyStatus(models.TextChoices):
     ADJUDICATED = "adjudicated", "Adjudicada"
     EXECUTING = "executing", "En ejecucion"
     CLOSED = "closed", "Cerrada"
+
+
+# Offer statuses shown to other ONGs (drafts, withdrawn and rejected offers stay private).
+# Plain strings to avoid importing apps.offers (it imports this module).
+VISIBLE_OFFER_STATUSES = ("submitted", "validated", "adjudicated")
 
 
 class Emergency(models.Model):
@@ -85,6 +91,30 @@ class Emergency(models.Model):
 
     def get_absolute_url(self) -> str:
         return reverse("emergencies:detail", kwargs={"pk": self.pk})
+
+    def visible_offers(self):
+        """Offers on this emergency that other ONGs may see (submitted or further along)."""
+        offer_model = apps.get_model("offers", "Offer")
+        return (
+            offer_model.objects.filter(lot__emergency=self, status__in=VISIBLE_OFFER_STATUSES)
+            .select_related("lot", "ong")
+            .order_by("lot__resource_type", "lot_id", "ong__name", "pk")
+        )
+
+    @property
+    def partner_ongs(self):
+        """ONGs participating in this emergency: those with a visible offer on any of its lots.
+
+        The consortium is implicit at the emergency level; offers do not tag partner ONGs.
+        """
+        ong_model = apps.get_model("organizations", "ONG")
+        return (
+            ong_model.objects.filter(
+                offers__lot__emergency=self, offers__status__in=VISIBLE_OFFER_STATUSES
+            )
+            .distinct()
+            .order_by("name")
+        )
 
 
 class Lot(models.Model):
