@@ -24,7 +24,7 @@ RescueSync is the DSSD 2026 final project for Grupo 17. It coordinates disaster 
   - Province to locality selects.
   - The lot `is_support` field was dropped.
   - Each ONG representative belongs to exactly one ONG.
-  - A consortium is modeled as `partner_ongs` tagged on the offer.
+  - Consortium is implicit: the ONGs with offers on the same emergency (`Emergency.partner_ongs`). Offers carry no partner ONGs; the offer form shows the other ONGs' offers read-only.
 
 ## Rules for `app_local/`
 
@@ -33,7 +33,7 @@ RescueSync is the DSSD 2026 final project for Grupo 17. It coordinates disaster 
 3. **Settings**: `config/settings.py` is configured entirely by env vars through `django-environ` (see `.env.example`). Defaults are for local dev only. Never hardcode URLs or real secrets.
 4. **Apps** live in `apps/<name>/`: `accounts`, `bonita`, `dashboard`, `emergencies`, `geo`, `offers`, `organizations`. Each app has the standard files it needs (`models.py`, `admin.py`, `urls.py`, `views.py`, `forms.py`, `tests/`, `migrations/`). `dashboard` has no models.
 5. **Models**: the custom user is `apps.accounts.models.User`; use `get_user_model()` and never `django.contrib.auth.models.User`. Every FK, O2O and M2M declares an explicit `related_name`.
-6. **RBAC**: use `@role_required(...)` for function views and `IsInRole(...)` for DRF permissions. Both live in `apps/accounts/decorators.py`.
+6. **RBAC**: use `@role_required(...)` for function views and `IsInRole(...)` for DRF permissions. HTMX partial views also take `@htmx_only` as the outermost decorator. All three live in `apps/accounts/decorators.py`.
 7. **Bonita**: every HTTP request to Bonita goes through `apps.bonita.client.BonitaClient`. Views and services never make requests directly. They may import `httpx` only to catch its exceptions.
 8. **Tests**: pytest only, with no extra frameworks. Use one `tests/` folder per app with `test_*.py` files.
 9. **Templates** extend `base.html`.
@@ -52,7 +52,7 @@ make install       # uv sync
 cp .env.example .env
 make migrate       # makemigrations + migrate
 make seed          # load_georef + seed_demo (idempotent)
-make seed-reset    # load_georef + seed_demo --reset (wipes and regenerates seed rows)
+make seed-reset    # flush the whole DB (all rows), then migrate + load_georef + seed_demo
 make run           # runserver on :8000
 make shell         # manage.py shell
 make test          # uv run pytest -q
@@ -64,7 +64,7 @@ uv run pytest apps/offers/tests/test_versioning.py::test_name -q      # one test
 ```
 
 - Ruff targets py312 with line-length 100 and the rules `E, F, I, B, UP, W` (`E501` ignored).
-- `seed_demo` (in `accounts`) creates the RBAC groups, users that mirror the Bonita organization in `app/organizations/RescueSync.xml`, and demo municipalities, ONGs (with certifications, inventory and partner groups), emergencies, lots, offers with versions, and ProcessInstances. `load_georef` (in `geo`) loads the geography.
+- `seed_demo` (in `accounts`) creates the RBAC groups, users that mirror the Bonita organization in `app/organizations/RescueSync.xml`, and demo municipalities, ONGs (with certifications and inventory), emergencies, lots, offers with versions (several ONGs on the open Quilmes emergency), and ProcessInstances. `load_georef` (in `geo`) loads the geography.
 - Demo users all share the password `bpm` (see `app_local/README.md`). The `admin` user is a superuser. With Bonita down, the login falls back to `ModelBackend`, so demo users still work.
 - `tests/test_config.py` runs `makemigrations --check` and admin smoke tests over every registered model. A model change without its migration, or an admin that breaks, fails the suite.
 
@@ -107,7 +107,7 @@ Bonita owns the process flow and the offer-window timer. Django owns forms and d
 - Views gate access with `@role_required(...)`.
 - Data scoping happens **in each view**, not in a manager:
   - Operators see only their municipality's emergencies.
-  - ONG representatives see offers where `ong=user.ong` or where their ONG is in `partner_ongs`.
+  - ONG representatives list and open only offers where `ong=user.ong`. On the offer form they also see, read-only, other ONGs' submitted/validated/adjudicated offers on the same emergency (`Emergency.visible_offers()`).
 - The DRF `EmergencyViewSet` and `OfferViewSet` are plain ModelViewSets with `IsAuthenticated` and no scoping. No view uses `IsInRole` yet; new DRF views should.
 
 ### Domain state
@@ -123,7 +123,10 @@ Bonita owns the process flow and the offer-window timer. Django owns forms and d
 - `Lot.quantity_covered` sums validated and adjudicated offers.
 - `organizations` holds `ONG`, `Certification` and `InventoryItem`.
 - Geography (`apps/geo`) comes from a committed Georef JSON (`apps/geo/data/georef.json`, loaded by `load_georef`, no network).
-  - The emergency form's province to locality select is the only HTMX usage. It calls `/geo/localities/?province=<id>`, which returns `templates/geo/_locality_options.html`.
+  - HTMX is used on two forms:
+    - The emergency form's province to locality select calls `/geo/localities/?province=<id>`, which returns `templates/geo/_locality_options.html`.
+    - The offer form's emergency select (only `lots_published` emergencies) calls `/offers/lots/?emergency=<id>`, which returns `templates/offers/_lot_options.html` (that emergency's lots) into `#id_lot`. On `change` of `#id_emergency`, the `#other-offers` panel also refreshes from `/offers/other/?emergency=<id>`, which returns `templates/offers/_other_offers.html` (other ONGs' offers on that emergency).
+    - The three partial views use `@htmx_only` (in `apps/accounts/decorators.py`) and return 404 to non-HTMX requests, even logged out or with the wrong role. Tests must send `HX-Request: true`.
 
 ### Layout notes
 
