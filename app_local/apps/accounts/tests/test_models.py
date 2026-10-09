@@ -34,6 +34,19 @@ def test_user_str_falls_back_to_username():
     assert str(User(username="jdoe", role=ROLE_OPERADOR)) == "jdoe [Operador Municipal]"
 
 
+def test_organization_name_is_municipality_for_operator(muni):
+    assert User(username="x", role=ROLE_OPERADOR, municipality=muni).organization_name == muni.name
+
+
+def test_organization_name_is_ong_for_representative(ong):
+    assert User(username="x", role=ROLE_ONG, ong=ong).organization_name == ong.name
+
+
+@pytest.mark.parametrize("role", [ROLE_OPERADOR, ROLE_COORDINADOR, ROLE_AUDITOR])
+def test_organization_name_is_blank_when_not_applicable(role, ong):
+    assert User(username="x", role=role, ong=ong).organization_name == ""
+
+
 def test_municipality_str_with_and_without_province():
     assert str(Municipality(name="La Plata", province="Buenos Aires")) == "La Plata (Buenos Aires)"
     assert str(Municipality(name="La Plata")) == "La Plata"

@@ -80,3 +80,12 @@ class User(AbstractUser):
     @property
     def is_auditor(self) -> bool:
         return self.role == "auditor"
+
+    @property
+    def organization_name(self) -> str:
+        """Municipio del operador o ONG del representante; vacio si el rol no aplica."""
+        if self.is_operador and self.municipality_id:
+            return self.municipality.name
+        if self.is_representante_ong and self.ong_id:
+            return self.ong.name
+        return ""
