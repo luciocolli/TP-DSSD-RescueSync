@@ -120,9 +120,16 @@ class ONGViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = ONG.objects.prefetch_related("certifications", "resources")
-        # Only system clients may see ONGs that are not enabled yet.
-        if not is_system(self.request.user) or _truthy(self.request.query_params.get("enabled")):
-            qs = qs.filter(is_enabled=True)
+        
+        # Si no es usuario del sistema, forzamos siempre a que solo vea las habilitadas
+        if not is_system(self.request.user):
+            return qs.filter(is_enabled=True)
+            
+        # Si es usuario del sistema, evaluamos si mandó el parámetro explícitamente
+        enabled_param = self.request.query_params.get("enabled")
+        if enabled_param is not None:
+            qs = qs.filter(is_enabled=_truthy(enabled_param))
+            
         return qs
 
     def get_serializer_class(self):
@@ -155,8 +162,15 @@ class CertificationListView(generics.ListAPIView):
             qs = qs.filter(ong__tax_id=params["ong"])
         if params.get("resource_type"):
             qs = qs.filter(resource_type=params["resource_type"])
-        if _truthy(params.get("valid")):
-            qs = qs.filter(Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate()))
+
+        valid_param = params.get("valid")
+        if valid_param is not None:
+            if _truthy(valid_param):
+                # valid=true: Trae las que no vencen nunca o las que vencen hoy o en el futuro
+                qs = qs.filter(Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate()))
+            else:
+                # valid=false: Trae las que tienen fecha de vencimiento y ya pasaron
+                qs = qs.filter(valid_until__isnull=False, valid_until__lt=timezone.localdate())
         return qs
 
 
