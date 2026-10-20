@@ -24,6 +24,12 @@ def test_swagger_is_served_with_debug_off(client, settings, path):
     assert client.get(path).status_code == 200
 
 
+def test_root_redirects_to_swagger(client):
+    response = client.get("/")
+    assert response.status_code == 302
+    assert response["Location"] == "/api/docs/"
+
+
 def test_schema_documents_bearer_auth_and_all_groups(client):
     schema = client.get("/api/schema/", HTTP_ACCEPT="application/json").json()
     assert "jwtAuth" in schema["components"]["securitySchemes"]

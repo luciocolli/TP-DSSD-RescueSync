@@ -5,7 +5,7 @@ machine client: it validates offers against ONG competences, commits resources w
 locking and releases them when a project closes. ONGs can self-register through the onboarding
 endpoint. It has its own database and is independent of `app_local/`.
 
-Swagger UI: `/api/docs/` (always on). OpenAPI schema: `/api/schema/`.
+Swagger UI: `/api/docs/` (always on; `/` redirects there). OpenAPI schema: `/api/schema/`.
 
 ## Quickstart
 
