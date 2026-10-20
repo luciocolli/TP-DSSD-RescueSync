@@ -1,0 +1,3 @@
+En la presente entrega deberán subir un archivo pdf donde se detallen los integrantes del grupo, junto con las urls de los servicios construidos y deployados en la api (junto con el swagger). Se deberán documentar los parámetros necesarios para la ejecución de cada endpoint y casos de ejemplo para que quien corrige pueda realizar las pruebas.
+
+Además deberán realizar la comparación entre la estimación entregada la entrega pasada y lo que realmente les llevó desarrollar la etapa 3. Y junto con esto, la estimación de lo que les llevaría realizar las tareas necesarias para la entrega 4.

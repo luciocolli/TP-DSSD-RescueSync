@@ -1,6 +1,6 @@
 **ENTREGA 1: Modelo de proceso en Bonita (incorporando temporizadores y eventos alternativos) Grooming de tareas y estimación para la siguiente etapa.**
 
-***Diagrama de procesos de modelados***&nbsp;
+***Diagrama de procesos de modelados***
 
 **![][image1]**
 
@@ -10,7 +10,7 @@
 
 * **Registrar Emergencia (Tarea Humana \- Operador Municipal):** El Operador Municipal ingresa al sistema y carga la información inicial de la emergencia, especificando el nivel de gravedad, la zona afectada y una descripción de la situación.
 
-* **Revisar información y desglosar en Lotes de Necesidades (Tarea Humana \- Centro Coordinador Regional):** El Coordinador Regional recibe la alerta registrada, analiza la situación y divide las necesidades en paquetes denominados "Lotes".&nbsp;
+* **Revisar información y desglosar en Lotes de Necesidades (Tarea Humana \- Centro Coordinador Regional):** El Coordinador Regional recibe la alerta registrada, analiza la situación y divide las necesidades en paquetes denominados "Lotes".
 
 * **Publicar oficialmente la convocatoria (Tarea de Servicio \- Centro Coordinador Regional):** El sistema automatiza la notificación y publicación formal de los lotes a toda la red de ONGs.
 
@@ -48,7 +48,7 @@
 
 * **Evento de Fin (Fin del Proceso):** Se concluye formalmente el ciclo de vida de la emergencia dentro de la orquestación de Bonita.
 
-  &nbsp;
+  
 
 ***Grooming modelo de proceso Etapa 1***
 
@@ -84,7 +84,7 @@
   * **Descripción:** Revisión del modelo terminado para garantizar que cumpla con los requisitos y proyección de las estimaciones para la siguiente fase de desarrollo.  
   * **Duración estimada:** 2 horas.
 
-&nbsp;
+
 
 ***Tareas de la planificación para la Etapa 2***
 
