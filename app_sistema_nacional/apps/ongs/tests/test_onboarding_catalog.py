@@ -60,6 +60,11 @@ def test_catalog_filters_enabled(system_client, make_ong):
     assert len(system_client.get("/api/ongs/").json()) == 2
     enabled = system_client.get("/api/ongs/?enabled=true").json()
     assert [o["tax_id"] for o in enabled] == ["A"]
+    pending = system_client.get("/api/ongs/?enabled=false").json()
+    assert [o["tax_id"] for o in pending] == ["B"]
+    # Empty or unknown values do not filter.
+    assert len(system_client.get("/api/ongs/?enabled=").json()) == 2
+    assert len(system_client.get("/api/ongs/?enabled=maybe").json()) == 2
 
 
 def test_ong_detail_includes_certifications_and_availability(system_client, make_ong):
@@ -79,6 +84,30 @@ def test_certification_filters(system_client, make_ong):
     assert len(system_client.get("/api/certifications/?ong=A").json()) == 2
     assert len(system_client.get("/api/certifications/?resource_type=agua").json()) == 2
     assert len(system_client.get("/api/certifications/?ong=A&valid=true").json()) == 1
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("valid=true", ["agua", "medicos"]),
+        ("valid=false", ["mantas"]),
+        ("valid=0", ["mantas"]),
+        ("valid=", ["agua", "mantas", "medicos"]),
+        ("valid=maybe", ["agua", "mantas", "medicos"]),
+    ],
+)
+def test_certification_valid_filter(system_client, make_ong, query, expected):
+    ong = make_ong("A", certs={"agua": "basic", "mantas": "basic", "medicos": "basic"})
+    today = date.today()
+    Certification.objects.filter(ong=ong, resource_type="mantas").update(
+        valid_until=today - timedelta(days=1)
+    )
+    # Expiring today still counts as valid.
+    Certification.objects.filter(ong=ong, resource_type="medicos").update(valid_until=today)
+    data = system_client.get(f"/api/certifications/?{query}").json()
+    assert sorted(c["resource_type"] for c in data) == expected
+    if query in {"valid=true", "valid=false"}:
+        assert all(c["is_valid"] is (query == "valid=true") for c in data)
 
 
 def test_availability_sums_by_resource_type(system_client, make_ong):

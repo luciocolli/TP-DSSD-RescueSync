@@ -27,8 +27,14 @@ from .serializers import (
 )
 
 
-def _truthy(value: str | None) -> bool:
-    return (value or "").lower() in {"1", "true", "yes"}
+def _parse_bool(value: str | None) -> bool | None:
+    """True/False for an explicit boolean query param; None (no filter) if missing or unknown."""
+    value = (value or "").lower()
+    if value in {"1", "true", "yes"}:
+        return True
+    if value in {"0", "false", "no"}:
+        return False
+    return None
 
 
 class TokenView(APIView):
@@ -120,23 +126,28 @@ class ONGViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = ONG.objects.prefetch_related("certifications", "resources")
-        
-        # Si no es usuario del sistema, forzamos siempre a que solo vea las habilitadas
+        # Only system clients may see ONGs that are not enabled yet.
         if not is_system(self.request.user):
             return qs.filter(is_enabled=True)
-            
-        # Si es usuario del sistema, evaluamos si mandó el parámetro explícitamente
-        enabled_param = self.request.query_params.get("enabled")
-        if enabled_param is not None:
-            qs = qs.filter(is_enabled=_truthy(enabled_param))
-            
+        enabled = _parse_bool(self.request.query_params.get("enabled"))
+        if enabled is not None:
+            qs = qs.filter(is_enabled=enabled)
         return qs
 
     def get_serializer_class(self):
         return ONGDetailSerializer if self.action == "retrieve" else ONGSerializer
 
     @extend_schema(
-        parameters=[OpenApiParameter("enabled", OpenApiTypes.BOOL, description="Only enabled.")]
+        parameters=[
+            OpenApiParameter(
+                "enabled",
+                OpenApiTypes.BOOL,
+                description=(
+                    "System clients only: true lists enabled ONGs, false lists pending ones. "
+                    "Other clients always see enabled ONGs only."
+                ),
+            )
+        ]
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
@@ -147,7 +158,11 @@ class ONGViewSet(viewsets.ReadOnlyModelViewSet):
     parameters=[
         OpenApiParameter("ong", OpenApiTypes.STR, description="ONG tax id."),
         OpenApiParameter("resource_type", OpenApiTypes.STR),
-        OpenApiParameter("valid", OpenApiTypes.BOOL, description="Only currently valid."),
+        OpenApiParameter(
+            "valid",
+            OpenApiTypes.BOOL,
+            description="true: only currently valid. false: only expired.",
+        ),
     ],
 )
 class CertificationListView(generics.ListAPIView):
@@ -162,15 +177,11 @@ class CertificationListView(generics.ListAPIView):
             qs = qs.filter(ong__tax_id=params["ong"])
         if params.get("resource_type"):
             qs = qs.filter(resource_type=params["resource_type"])
-
-        valid_param = params.get("valid")
-        if valid_param is not None:
-            if _truthy(valid_param):
-                # valid=true: Trae las que no vencen nunca o las que vencen hoy o en el futuro
-                qs = qs.filter(Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate()))
-            else:
-                # valid=false: Trae las que tienen fecha de vencimiento y ya pasaron
-                qs = qs.filter(valid_until__isnull=False, valid_until__lt=timezone.localdate())
+        valid = _parse_bool(params.get("valid"))
+        if valid is not None:
+            # Same rule as Certification.is_valid: no end date, or not expired yet.
+            current = Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate())
+            qs = qs.filter(current) if valid else qs.exclude(current)
         return qs
 
 

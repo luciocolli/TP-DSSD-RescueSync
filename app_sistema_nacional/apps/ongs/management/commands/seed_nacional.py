@@ -1,4 +1,7 @@
-"""Idempotent demo seed: the 4 app_local ONGs, their stock, certifications and the Bonita client."""
+"""Idempotent demo seed: the 4 app_local ONGs, their stock, certifications, the Bonita client
+and, when DJANGO_SUPERUSER_USERNAME/PASSWORD are set, the national admin."""
+
+import os
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -51,7 +54,10 @@ CERTIFICATIONS = [
 
 
 class Command(BaseCommand):
-    help = "Seed the national system with demo ONGs and the `bonita` system client (idempotent)."
+    help = (
+        "Seed the national system with demo ONGs, the `bonita` system client and the superuser "
+        "from DJANGO_SUPERUSER_* (idempotent)."
+    )
 
     def handle(self, *args, **options):
         user_model = get_user_model()
@@ -84,3 +90,34 @@ class Command(BaseCommand):
             )
         )
         self.stdout.write(f"Demo credentials: bonita / {DEMO_PASSWORD}")
+        self._seed_superuser(user_model)
+
+    def _seed_superuser(self, user_model):
+        """Create or update the admin from the env vars `createsuperuser --noinput` reads.
+
+        The env is the source of truth: re-running resets the password, so rotating it is
+        changing the variable and restarting.
+        """
+        username = os.environ.get("DJANGO_SUPERUSER_USERNAME")
+        password = os.environ.get("DJANGO_SUPERUSER_PASSWORD")
+        email = os.environ.get("DJANGO_SUPERUSER_EMAIL", "")
+        if not username or not password:
+            return
+        user = user_model.objects.filter(username=username).first()
+        if user is None:
+            user_model.objects.create_superuser(username, email, password)
+            self.stdout.write(self.style.SUCCESS(f"Superuser '{username}' created."))
+            return
+        # Onboarding is public and lets anyone pick a username: never promote an existing account.
+        if not user.is_superuser:
+            self.stdout.write(
+                self.style.WARNING(
+                    f"User '{username}' exists and is not a superuser; left unchanged."
+                )
+            )
+            return
+        user.set_password(password)
+        if email:
+            user.email = email
+        user.save()
+        self.stdout.write(self.style.SUCCESS(f"Superuser '{username}' updated."))

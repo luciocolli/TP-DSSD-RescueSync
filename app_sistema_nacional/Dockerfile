@@ -24,5 +24,6 @@ USER app
 
 EXPOSE 8000
 
-# ponytail: migrate-on-start assumes a single instance; move it to a release step to scale out
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi -b 0.0.0.0:${PORT:-8000} -w 2"]
+# SEED_ON_START=true also runs the idempotent seed (Render's free plan has no shell).
+# ponytail: migrate/seed-on-start assume a single instance; move them to a release step to scale out
+CMD ["sh", "-c", "python manage.py migrate --noinput && if [ \"$SEED_ON_START\" = true ]; then python manage.py seed_nacional; fi && gunicorn config.wsgi -b 0.0.0.0:${PORT:-8000} -w 2"]
