@@ -6,6 +6,7 @@ from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
     extend_schema,
+    extend_schema_view,
     inline_serializer,
 )
 from rest_framework import generics, permissions, serializers, status, viewsets
@@ -15,7 +16,7 @@ from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import AccessToken
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from .models import ONG, Certification, Resource
 from .permissions import SYSTEM_GROUP, is_system
@@ -48,12 +49,17 @@ class TokenView(APIView):
 
     @extend_schema(
         tags=["auth"],
-        summary="OAuth2 client-credentials token",
+        summary="Token OAuth2 (client credentials)",
+        description=(
+            "Grant OAuth2 client credentials. `client_id` y `client_secret` son el usuario y la "
+            "contraseña de un cliente del grupo `system`, por ejemplo Bonita. El cuerpo va como "
+            "form-urlencoded."
+        ),
         request={
             "application/x-www-form-urlencoded": inline_serializer(
                 "TokenRequest",
                 {
-                    "grant_type": serializers.CharField(help_text="Must be client_credentials."),
+                    "grant_type": serializers.CharField(help_text="Debe ser client_credentials."),
                     "client_id": serializers.CharField(),
                     "client_secret": serializers.CharField(),
                 },
@@ -65,7 +71,7 @@ class TokenView(APIView):
                 {
                     "access_token": serializers.CharField(),
                     "token_type": serializers.CharField(),
-                    "expires_in": serializers.IntegerField(help_text="Seconds."),
+                    "expires_in": serializers.IntegerField(help_text="Segundos."),
                 },
             ),
             400: inline_serializer("TokenUnsupported", {"error": serializers.CharField()}),
@@ -92,9 +98,30 @@ class TokenView(APIView):
         )
 
 
+# The schema copy replaces simplejwt's English docstrings in the Swagger.
+@extend_schema_view(
+    post=extend_schema(
+        tags=["auth"],
+        summary="Login con usuario y contraseña",
+        description=(
+            "Recibe usuario y contraseña y devuelve un par de tokens JWT (`access` y `refresh`)."
+        ),
+    )
+)
 class LoginView(TokenObtainPairView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
+
+
+@extend_schema_view(
+    post=extend_schema(
+        tags=["auth"],
+        summary="Renovar el token de acceso",
+        description="Recibe un token `refresh` válido y devuelve un token `access` nuevo.",
+    )
+)
+class RefreshView(TokenRefreshView):
+    pass
 
 
 class RegisterView(generics.CreateAPIView):
@@ -105,10 +132,10 @@ class RegisterView(generics.CreateAPIView):
 
     @extend_schema(
         tags=["onboarding"],
-        summary="Register an ONG",
+        summary="Registrar una ONG",
         description=(
-            "Creates a user and a disabled ONG with its declared certifications and resources. "
-            "A national administrator enables the ONG from the admin."
+            "Crea un usuario y una ONG deshabilitada con las certificaciones y los recursos "
+            "declarados. Un administrador nacional habilita la ONG desde el admin."
         ),
         responses={201: ONGSerializer},
     )
@@ -143,8 +170,8 @@ class ONGViewSet(viewsets.ReadOnlyModelViewSet):
                 "enabled",
                 OpenApiTypes.BOOL,
                 description=(
-                    "System clients only: true lists enabled ONGs, false lists pending ones. "
-                    "Other clients always see enabled ONGs only."
+                    "Solo para clientes del sistema: true lista las ONGs habilitadas y false las "
+                    "pendientes. El resto de los clientes ve siempre solo las habilitadas."
                 ),
             )
         ]
@@ -156,12 +183,12 @@ class ONGViewSet(viewsets.ReadOnlyModelViewSet):
 @extend_schema(
     tags=["catalog"],
     parameters=[
-        OpenApiParameter("ong", OpenApiTypes.STR, description="ONG tax id."),
+        OpenApiParameter("ong", OpenApiTypes.STR, description="CUIT de la ONG."),
         OpenApiParameter("resource_type", OpenApiTypes.STR),
         OpenApiParameter(
             "valid",
             OpenApiTypes.BOOL,
-            description="true: only currently valid. false: only expired.",
+            description="true: solo las vigentes. false: solo las vencidas.",
         ),
     ],
 )
@@ -188,8 +215,8 @@ class CertificationListView(generics.ListAPIView):
 class AvailabilityView(APIView):
     @extend_schema(
         tags=["catalog"],
-        summary="Global availability by resource type",
-        description="Counts only enabled ONGs.",
+        summary="Disponibilidad global por tipo de recurso",
+        description="Solo cuenta las ONGs habilitadas.",
         parameters=[OpenApiParameter("resource_type", OpenApiTypes.STR)],
         responses=OpenApiResponse(
             response=inline_serializer(

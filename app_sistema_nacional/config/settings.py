@@ -131,19 +131,26 @@ SIMPLE_JWT = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "RescueSync National System API",
+    "TITLE": "API del Sistema Nacional RescueSync",
     "DESCRIPTION": (
-        "National Resource and Risk Management System. Consumed by the Bonita process "
-        "(OAuth2 client credentials) and by ONGs (onboarding)."
+        "Sistema Nacional de Gestión de Recursos y Riesgos. Lo consumen el proceso de Bonita "
+        "(OAuth2 client credentials) y las ONGs (alta)."
     ),
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    # Swagger copy is in Spanish; tag names, routes and payload fields stay in English.
     "TAGS": [
-        {"name": "auth", "description": "JWT login and OAuth2 client-credentials token."},
-        {"name": "onboarding", "description": "ONG self-registration."},
-        {"name": "catalog", "description": "Certifications, enabled ONGs and availability."},
-        {"name": "validation", "description": "Competence validation of consolidated offers."},
-        {"name": "commitments", "description": "Resource commit and release with row locking."},
+        {"name": "auth", "description": "Login JWT y token OAuth2 por client credentials."},
+        {"name": "onboarding", "description": "Autorregistro de ONGs."},
+        {"name": "catalog", "description": "Certificaciones, ONGs habilitadas y disponibilidad."},
+        {
+            "name": "validation",
+            "description": "Validación de competencias de las ofertas consolidadas.",
+        },
+        {
+            "name": "commitments",
+            "description": "Compromiso y liberación de recursos con bloqueo de filas.",
+        },
     ],
 }

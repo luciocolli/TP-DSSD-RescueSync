@@ -5,19 +5,24 @@ from django.utils import timezone
 
 # Keep in sync with app_local (apps/emergencies/models.py Lot.RESOURCE_CHOICES).
 RESOURCE_TYPES = [
-    ("medicos", "Doctors / paramedics"),
-    ("enfermeros", "Nurses"),
-    ("alimentos", "Food rations"),
-    ("agua", "Drinking water (liters)"),
-    ("medicamentos", "Medicines"),
-    ("mantas", "Blankets"),
-    ("vehiculos", "Vehicles"),
-    ("combustible", "Fuel (liters)"),
-    ("otros", "Other"),
+    ("medicos", "Medicos / Paramédicos"),
+    ("enfermeros", "Enfermeros"),
+    ("alimentos", "Raciones de alimento"),
+    ("agua", "Agua potable (litros)"),
+    ("medicamentos", "Medicamentos"),
+    ("mantas", "Mantas / abrigo"),
+    ("vehiculos", "Vehiculos"),
+    ("combustible", "Combustible (litros)"),
+    ("otros", "Otros"),
 ]
 
-# Keep in sync with app_local (Emergency.severity values).
-SEVERITIES = ["low", "medium", "high", "critical"]
+# Keep in sync with app_local (Emergency.severity).
+SEVERITY_CHOICES = [
+    ("low", "Baja"),
+    ("medium", "Media"),
+    ("high", "Alta"),
+    ("critical", "Critica"),
+]
 
 LEVELS = ["basic", "intermediate", "advanced"]
 
@@ -51,7 +56,7 @@ class ONG(models.Model):
 
 
 class Certification(models.Model):
-    LEVEL_CHOICES = [(level, level.capitalize()) for level in LEVELS]
+    LEVEL_CHOICES = [("basic", "Basico"), ("intermediate", "Intermedio"), ("advanced", "Avanzado")]
 
     ong = models.ForeignKey(ONG, on_delete=models.CASCADE, related_name="certifications")
     resource_type = models.CharField(max_length=32, choices=RESOURCE_TYPES)

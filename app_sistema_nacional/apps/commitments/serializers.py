@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.ongs.models import SEVERITIES
+from apps.ongs.models import SEVERITY_CHOICES
 
 MAX_INT = 2**31 - 1
 
@@ -27,10 +27,13 @@ class OfferSerializer(serializers.Serializer):
 
 
 class ConsolidatedPayloadSerializer(serializers.Serializer):
-    """Payload built by app_local `GET /api/emergencies/<id>/offers/`. Unknown fields are ignored."""
+    """Payload que arma app_local en `GET /api/emergencies/<id>/offers/`.
+
+    Los campos desconocidos se ignoran.
+    """
 
     emergency_id = _id()
-    severity = serializers.ChoiceField(choices=SEVERITIES)
+    severity = serializers.ChoiceField(choices=SEVERITY_CHOICES)
     lots = LotSerializer(many=True)
     offers = OfferSerializer(many=True)
 

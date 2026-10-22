@@ -17,10 +17,11 @@ class ValidationView(APIView):
 
     @extend_schema(
         tags=["validation"],
-        summary="Validate offers against ONG competences",
+        summary="Validar ofertas contra las competencias de las ONGs",
         description=(
-            "Stateless. Never rejects: every offer gets an assignment (primary, support or "
-            "not_enabled) with reasons, and `all_lots_covered` feeds the Bonita gateway."
+            "Sin estado. Nunca rechaza: cada oferta recibe una asignación (primary, support o "
+            "not_enabled) con sus motivos en `reasons`, y `all_lots_covered` alimenta el gateway "
+            "de Bonita."
         ),
         request=ConsolidatedPayloadSerializer,
         responses={200: dict},
@@ -36,10 +37,10 @@ class CommitView(APIView):
 
     @extend_schema(
         tags=["commitments"],
-        summary="Commit resources for adjudicated offers",
+        summary="Comprometer recursos de las ofertas adjudicadas",
         description=(
-            "Atomic and all-or-nothing, with PostgreSQL row locks. Idempotent per offer. "
-            "A shortfall returns 409 and commits nothing."
+            "Atómico y de todo o nada, con bloqueos de fila de PostgreSQL. Idempotente por "
+            "oferta. Si falta stock devuelve 409 y no compromete nada."
         ),
         request=ConsolidatedPayloadSerializer,
         responses={201: dict, 200: dict, 400: dict, 409: Shortfalls},
@@ -60,10 +61,10 @@ class ReleaseView(APIView):
 
     @extend_schema(
         tags=["commitments"],
-        summary="Release the resources committed to an emergency",
+        summary="Liberar los recursos comprometidos en una emergencia",
         description=(
-            "With `ong_tax_id` releases that ONG's activities only; an empty body closes the "
-            "whole project. Idempotent."
+            "Con `ong_tax_id` libera solo las actividades de esa ONG; con el cuerpo vacío cierra "
+            "el proyecto completo. Idempotente."
         ),
         request=ReleaseSerializer,
         responses={200: dict},
