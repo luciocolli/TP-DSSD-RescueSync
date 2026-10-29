@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
@@ -39,13 +38,6 @@ class ONG(models.Model):
     name = models.CharField(max_length=200)
     contact_email = models.EmailField(blank=True)
     is_enabled = models.BooleanField(default=False)
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="ong",
-    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

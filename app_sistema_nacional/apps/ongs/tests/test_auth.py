@@ -6,6 +6,7 @@ from django.conf import settings
 pytestmark = pytest.mark.django_db
 
 TOKEN = "/api/auth/token/"
+LOGIN = "/api/auth/login/"
 
 
 FORM = "application/x-www-form-urlencoded"
@@ -57,19 +58,31 @@ def test_token_unsupported_grant_type(api_client, system_user):
     assert response.json() == {"error": "unsupported_grant_type"}
 
 
-def test_login_returns_jwt_pair(api_client, ong_user):
-    response = api_client.post(
-        "/api/auth/login/", {"username": "ong-user", "password": "secret-pass-1"}
-    )
+def test_login_superuser_gets_access_only(api_client, superuser):
+    response = api_client.post(LOGIN, {"username": "admin-nacional", "password": "secret-pass-1"})
     assert response.status_code == 200
-    assert {"access", "refresh"} <= response.json().keys()
+    assert response.json().keys() == {"access"}
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.json()['access']}")
+    assert api_client.get("/api/ongs/").status_code == 200
 
 
-def test_refresh(api_client, ong_user):
-    refresh = api_client.post(
-        "/api/auth/login/", {"username": "ong-user", "password": "secret-pass-1"}
-    ).json()["refresh"]
-    assert api_client.post("/api/auth/refresh/", {"refresh": refresh}).status_code == 200
+@pytest.mark.parametrize("user_fixture", ["system_user", "ong_user"])
+def test_login_rejects_non_superusers(api_client, request, user_fixture):
+    user = request.getfixturevalue(user_fixture)
+    response = api_client.post(LOGIN, {"username": user.username, "password": "secret-pass-1"})
+    invalid = api_client.post(LOGIN, {"username": "nobody", "password": "secret-pass-1"})
+    assert response.status_code == invalid.status_code == 401
+    # Same body as bad credentials: the response does not reveal that the account exists.
+    assert response.json()["detail"] == invalid.json()["detail"]
+
+
+def test_login_bad_credentials(api_client, superuser):
+    response = api_client.post(LOGIN, {"username": "admin-nacional", "password": "wrong"})
+    assert response.status_code == 401
+
+
+def test_refresh_endpoint_is_gone(api_client):
+    assert api_client.post("/api/auth/refresh/", {"refresh": "x"}).status_code == 404
 
 
 def test_catalog_requires_token(api_client):

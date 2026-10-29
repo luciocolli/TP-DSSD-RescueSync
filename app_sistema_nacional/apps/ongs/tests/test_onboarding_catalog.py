@@ -14,8 +14,6 @@ REGISTER = "/api/ongs/register/"
 @pytest.fixture
 def register_body():
     return {
-        "username": "nueva-ong",
-        "password": "a-Strong-pass-77",
         "tax_id": "30-99999999-9",
         "name": "ONG Nueva",
         "contact_email": "nueva@ong.org",
@@ -29,7 +27,7 @@ def test_register_creates_disabled_ong(api_client, register_body):
     assert response.status_code == 201
     ong = ONG.objects.get(tax_id="30-99999999-9")
     assert ong.is_enabled is False
-    assert ong.user.username == "nueva-ong"
+    assert not get_user_model().objects.exists()
     assert ong.certifications.count() == 1
     assert ong.resources.get().total_quantity == 500
 
@@ -39,13 +37,7 @@ def test_register_duplicate_tax_id(api_client, register_body, make_ong):
     response = api_client.post(REGISTER, register_body, format="json")
     assert response.status_code == 400
     assert "tax_id" in response.json()
-    assert not get_user_model().objects.filter(username="nueva-ong").exists()
-
-
-def test_register_weak_password(api_client, register_body):
-    register_body["password"] = "123"
-    assert api_client.post(REGISTER, register_body, format="json").status_code == 400
-    assert not ONG.objects.exists()
+    assert ONG.objects.count() == 1
 
 
 def test_register_duplicate_resource_type_rolls_back(api_client, register_body):
@@ -147,7 +139,7 @@ def test_register_integrity_error_is_400(api_client, register_body, monkeypatch)
 
     monkeypatch.setattr(ONG.objects, "create", boom)
     assert api_client.post(REGISTER, register_body, format="json").status_code == 400
-    assert not get_user_model().objects.filter(username="nueva-ong").exists()
+    assert not ONG.objects.exists()
 
 
 def test_non_system_users_only_see_enabled_ongs(api_as, ong_user, make_ong):

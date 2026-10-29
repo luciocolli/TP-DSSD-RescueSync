@@ -16,12 +16,13 @@ from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import AccessToken
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenViewBase
 
 from .models import ONG, Certification, Resource
 from .permissions import SYSTEM_GROUP, is_system
 from .serializers import (
     CertificationSerializer,
+    LoginSerializer,
     ONGDetailSerializer,
     ONGSerializer,
     RegisterSerializer,
@@ -98,30 +99,29 @@ class TokenView(APIView):
         )
 
 
-# The schema copy replaces simplejwt's English docstrings in the Swagger.
+# Explicit responses: by default the schema would reuse LoginSerializer, whose fields are write-only.
 @extend_schema_view(
     post=extend_schema(
         tags=["auth"],
-        summary="Login con usuario y contraseña",
+        summary="Login de administradores nacionales",
         description=(
-            "Recibe usuario y contraseña y devuelve un par de tokens JWT (`access` y `refresh`)."
+            "Recibe usuario y contraseña de un superusuario (administrador nacional) y devuelve un "
+            "token JWT `access`, sin `refresh`. Cualquier otra cuenta recibe el mismo 401 que unas "
+            "credenciales inválidas. Bonita obtiene su token por `auth/token/`."
         ),
+        responses={
+            200: inline_serializer("LoginAccess", {"access": serializers.CharField()}),
+            401: OpenApiResponse(
+                response=inline_serializer("LoginInvalid", {"detail": serializers.CharField()}),
+                description="Credenciales inválidas o la cuenta no es de un superusuario.",
+            ),
+        },
     )
 )
-class LoginView(TokenObtainPairView):
+class LoginView(TokenViewBase):
+    serializer_class = LoginSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
-
-
-@extend_schema_view(
-    post=extend_schema(
-        tags=["auth"],
-        summary="Renovar el token de acceso",
-        description="Recibe un token `refresh` válido y devuelve un token `access` nuevo.",
-    )
-)
-class RefreshView(TokenRefreshView):
-    pass
 
 
 class RegisterView(generics.CreateAPIView):
@@ -134,8 +134,9 @@ class RegisterView(generics.CreateAPIView):
         tags=["onboarding"],
         summary="Registrar una ONG",
         description=(
-            "Crea un usuario y una ONG deshabilitada con las certificaciones y los recursos "
-            "declarados. Un administrador nacional habilita la ONG desde el admin."
+            "Crea una ONG deshabilitada con las certificaciones y los recursos declarados. No crea "
+            "credenciales: las ONGs no se loguean en el sistema nacional. Un administrador "
+            "nacional la habilita desde el admin."
         ),
         responses={201: ONGSerializer},
     )

@@ -63,6 +63,11 @@ def ong_user(db):
 
 
 @pytest.fixture
+def superuser(db):
+    return User.objects.create_superuser("admin-nacional", "", "secret-pass-1")
+
+
+@pytest.fixture
 def api_client():
     return APIClient()
 

@@ -1,11 +1,24 @@
-from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError, transaction
-from rest_framework import serializers
+from rest_framework import exceptions, serializers
+from rest_framework_simplejwt.serializers import TokenObtainSerializer
+from rest_framework_simplejwt.tokens import AccessToken
 
 from .models import ONG, Certification, Resource
 
-User = get_user_model()
+
+# Username/password login for national admins (superusers only); returns an access token only.
+# A comment, not a docstring: drf-spectacular would publish a docstring as English Swagger copy.
+class LoginSerializer(TokenObtainSerializer):
+    token_class = AccessToken
+
+    def validate(self, attrs):
+        super().validate(attrs)
+        # Same 401 as bad credentials, so the response does not reveal which accounts exist.
+        if not self.user.is_superuser:
+            raise exceptions.AuthenticationFailed(
+                self.error_messages["no_active_account"], "no_active_account"
+            )
+        return {"access": str(self.get_token(self.user))}
 
 
 class CertificationSerializer(serializers.ModelSerializer):
@@ -52,18 +65,11 @@ class DeclaredResourceSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.Serializer):
-    username = serializers.CharField(max_length=150)
-    password = serializers.CharField(write_only=True, style={"input_type": "password"})
     tax_id = serializers.CharField(max_length=20)
     name = serializers.CharField(max_length=200)
     contact_email = serializers.EmailField(required=False, allow_blank=True, default="")
     certifications = DeclaredCertificationSerializer(many=True, required=False, max_length=50)
     resources = DeclaredResourceSerializer(many=True, required=False, max_length=50)
-
-    def validate_username(self, value):
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("This username is already taken.")
-        return value
 
     def validate_tax_id(self, value):
         if ONG.objects.filter(tax_id=value).exists():
@@ -76,25 +82,17 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("Duplicate resource_type.")
         return value
 
-    def validate(self, attrs):
-        validate_password(attrs["password"], user=User(username=attrs["username"]))
-        return attrs
-
     def create(self, validated_data):
         certifications = validated_data.pop("certifications", [])
         resources = validated_data.pop("resources", [])
         try:
             with transaction.atomic():
-                user = User.objects.create_user(
-                    username=validated_data.pop("username"),
-                    password=validated_data.pop("password"),
-                )
-                ong = ONG.objects.create(user=user, **validated_data)
+                ong = ONG.objects.create(**validated_data)
                 Certification.objects.bulk_create(
                     Certification(ong=ong, **c) for c in certifications
                 )
                 Resource.objects.bulk_create(Resource(ong=ong, **r) for r in resources)
         except IntegrityError as exc:
-            # A concurrent registration won the race for the username or tax id.
-            raise serializers.ValidationError("Username or tax id already registered.") from exc
+            # A concurrent registration won the race for the tax id.
+            raise serializers.ValidationError("Tax id already registered.") from exc
         return ong

@@ -127,21 +127,26 @@ REST_FRAMEWORK = {
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=60)),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
 }
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "API del Sistema Nacional RescueSync",
     "DESCRIPTION": (
         "Sistema Nacional de Gestión de Recursos y Riesgos. Lo consumen el proceso de Bonita "
-        "(OAuth2 client credentials) y las ONGs (alta)."
+        "(OAuth2 client credentials), los administradores nacionales (login JWT) y las ONGs "
+        "(alta)."
     ),
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     # Swagger copy is in Spanish; tag names, routes and payload fields stay in English.
     "TAGS": [
-        {"name": "auth", "description": "Login JWT y token OAuth2 por client credentials."},
+        {
+            "name": "auth",
+            "description": (
+                "Login JWT de administradores nacionales y token OAuth2 por client credentials."
+            ),
+        },
         {"name": "onboarding", "description": "Autorregistro de ONGs."},
         {"name": "catalog", "description": "Certificaciones, ONGs habilitadas y disponibilidad."},
         {

@@ -9,7 +9,6 @@ from apps.ongs.views import (
     CertificationListView,
     LoginView,
     ONGViewSet,
-    RefreshView,
     RegisterView,
     TokenView,
 )
@@ -19,7 +18,6 @@ router.register(r"ongs", ONGViewSet, basename="ong")
 
 urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="login"),
-    path("auth/refresh/", RefreshView.as_view(), name="refresh"),
     path("auth/token/", TokenView.as_view(), name="token"),
     path("ongs/register/", RegisterView.as_view(), name="ong-register"),
     path("certifications/", CertificationListView.as_view(), name="certification-list"),

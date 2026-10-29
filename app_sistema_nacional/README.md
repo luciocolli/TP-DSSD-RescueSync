@@ -2,8 +2,9 @@
 
 REST API for the national resource and risk management system (Entrega 3). Bonita is its only
 machine client: it validates offers against ONG competences, commits resources with PostgreSQL row
-locking and releases them when a project closes. ONGs can self-register through the onboarding
-endpoint. It has its own database and is independent of `app_local/`.
+locking and releases them when a project closes. National administrators (superusers) log in
+through `auth/login/`. ONGs self-register through the onboarding endpoint, without credentials:
+they never log in. It has its own database and is independent of `app_local/`.
 
 Swagger UI: `/api/docs/` (always on; `/` redirects there). OpenAPI schema: `/api/schema/`.
 
@@ -51,7 +52,7 @@ All routes are under `/api/`. "system" means a user in group `system` (or a supe
 
 | Group | Route | Auth |
 |---|---|---|
-| Auth | `POST auth/login/`, `POST auth/refresh/` | public (JWT pair, for humans) |
+| Auth | `POST auth/login/` | public; superusers only (JWT `access`, no refresh) |
 | Auth | `POST auth/token/` | public (OAuth2 client credentials, form-encoded) |
 | Onboarding | `POST ongs/register/` | public, throttled |
 | Catalog | `GET ongs/?enabled=true\|false`, `GET ongs/{tax_id}/` | JWT |
@@ -66,7 +67,11 @@ Notes:
 - `seed_nacional` only creates missing rows; it never overrides enabled state, stock or certification validity. It always resets the `bonita` password to `bpm` (the Bonita default, as in app_local).
 - With `DJANGO_SUPERUSER_USERNAME` and `DJANGO_SUPERUSER_PASSWORD` set, `seed_nacional` also creates
   that superuser, or resets its password and email if it exists. It never promotes an existing
-  non-superuser account (onboarding lets anyone pick a username).
+  non-superuser account (for example `bonita`, or a user left by an older onboarding that still
+  created credentials).
+- `auth/login/` only accepts superusers. Any other account gets the same `401` as bad
+  credentials, so the response does not reveal which accounts exist. Bonita uses `auth/token/`.
+- `ongs/register/` creates only the ONG, its certifications and its resources; it creates no user.
 - Non-system users only see enabled ONGs in the catalog.
 - Boolean filters accept `true`/`1`/`yes` and `false`/`0`/`no`; an empty or unknown value does not
   filter. `enabled=false` lists pending ONGs (system only); `valid=false` lists expired certifications.

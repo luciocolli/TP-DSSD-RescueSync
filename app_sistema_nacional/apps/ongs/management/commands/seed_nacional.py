@@ -108,7 +108,7 @@ class Command(BaseCommand):
             user_model.objects.create_superuser(username, email, password)
             self.stdout.write(self.style.SUCCESS(f"Superuser '{username}' created."))
             return
-        # Onboarding is public and lets anyone pick a username: never promote an existing account.
+        # Never promote an existing account (e.g. `bonita` or a user left by an older onboarding).
         if not user.is_superuser:
             self.stdout.write(
                 self.style.WARNING(
