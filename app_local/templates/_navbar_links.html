@@ -7,7 +7,12 @@
 {% if is_representante_ong or is_coordinador or is_auditor %}
   <a href="{% url 'offers:list' %}" class="{{ base }} {% if app == 'offers' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Ofertas</a>
 {% endif %}
+{% if is_representante_ong %}
+  <a href="{% url 'organizations:inventory' %}" class="{{ base }} {% if app == 'organizations' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Inventario</a>
+  <a href="{% url 'offers:notifications' %}" class="{{ base }} text-slate-300 hover:bg-slate-700 hover:text-white">Notificaciones{% if unread_notifications %} <span class="badge badge-blue">{{ unread_notifications }}</span>{% endif %}</a>
+{% endif %}
 {% if is_coordinador or is_auditor %}
+  <a href="{% url 'emergencies:monitor' %}" class="{{ base }} text-slate-300 hover:bg-slate-700 hover:text-white">Monitoreo</a>
   <a href="{% url 'organizations:list' %}" class="{{ base }} {% if app == 'organizations' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">ONGs</a>
   <a href="{% url 'bonita:case_list' %}" class="{{ base }} {% if app == 'bonita' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Casos Bonita</a>
 {% endif %}

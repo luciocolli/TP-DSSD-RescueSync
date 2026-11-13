@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Monitoreo de ejecucion{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Monitoreo de ejecucion</h1>
+</div>
+
+<div class="space-y-6">
+  {% for row in rows %}
+    {% with e=row.emergency %}
+    <div class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-200">
+        <div class="min-w-0">
+          <a href="{{ e.get_absolute_url }}" class="card-title underline-offset-2 hover:underline break-words">{{ e.zone }} - {{ e.municipality.name }}</a>
+          <p class="text-xs text-slate-500">
+            {{ row.finished_count }} de {{ row.ongs|length }} ONGs finalizaron
+            {% if row.commit_code %}
+              - Compromiso nacional: HTTP {{ row.commit_code }}
+            {% endif %}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          {% include "_status_badge.html" with status=e.status label=e.get_status_display %}
+          {% if is_coordinador and e.status == 'adjudicated' %}
+            <form method="post" action="{% url 'emergencies:start_execution' e.pk %}">
+              {% csrf_token %}
+              <button class="btn btn-primary btn-sm">Iniciar ejecucion</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+      {% if row.commit_code == '409' %}
+        <p class="px-4 py-2 text-sm bg-red-50 text-red-700">El Sistema Nacional rechazo el compromiso por falta de stock. Revisar el caso en Bonita.</p>
+      {% endif %}
+      <ul class="text-sm divide-y divide-slate-100">
+        {% for ong_row in row.ongs %}
+          <li class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <span class="font-medium text-slate-900">{{ ong_row.ong.name }}</span>
+              <span class="text-slate-500">
+                {% for o in ong_row.offers %}{{ o.lot.get_resource_type_display }} x{{ o.quantity_committed }}{% if not forloop.last %}, {% endif %}{% endfor %}
+              </span>
+            </span>
+            {% if ong_row.finished %}<span class="badge badge-green">Finalizada</span>
+            {% else %}<span class="badge badge-blue">En curso</span>{% endif %}
+          </li>
+        {% empty %}
+          <li class="empty-state">Sin ofertas adjudicadas.</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endwith %}
+  {% empty %}
+    <div class="card"><p class="empty-state">No hay emergencias adjudicadas ni en ejecucion.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

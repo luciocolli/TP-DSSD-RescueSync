@@ -1,8 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <div class="page-header">
   <h1 class="page-title">Dashboard auditor</h1>
+  {% if is_auditor or is_coordinador %}
+    <div class="flex gap-2">
+      <a href="{% url 'dashboard:export' %}?format=csv" class="btn btn-secondary btn-sm">Exportar CSV</a>
+      <a href="{% url 'dashboard:export' %}?format=json" class="btn btn-secondary btn-sm">Exportar JSON</a>
+    </div>
+  {% endif %}
 </div>
 
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
@@ -49,4 +56,108 @@
     {{ multi_ong_emergencies }} emergencias con ofertas de 2 o mas ONGs ({{ multi_ong_emergencies_pct }}% de las emergencias con ofertas).
   </p>
 </div>
+
+<h2 class="mt-8 mb-3 text-lg font-semibold text-slate-900">Metricas para la toma de decisiones</h2>
+<div class="grid gap-6 lg:grid-cols-2">
+  <div class="card card-body">
+    <h3 class="card-title">8.1 Cobertura al cierre de la convocatoria</h3>
+    <p class="text-sm text-slate-500 mb-3">Unidades habilitadas por el Sistema Nacional sobre unidades requeridas. Total: <span class="font-medium text-slate-900">{{ coverage.overall_pct }}%</span></p>
+    {% if coverage.by_resource %}
+      <div class="h-64"><canvas id="chart-coverage" aria-label="Cobertura por tipo de recurso"></canvas></div>
+      <table class="table mt-3">
+        <thead><tr><th>Gravedad</th><th>Requerido</th><th>Habilitado</th><th>%</th></tr></thead>
+        <tbody>
+          {% for r in coverage.by_severity %}
+            <tr><td>{{ r.label }}</td><td>{{ r.required }}</td><td>{{ r.enabled }}</td><td>{{ r.pct }}%</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}<p class="empty-state">Ninguna emergencia paso por la validacion nacional.</p>{% endif %}
+  </div>
+
+  <div class="card card-body"
+       hx-get="{% url 'dashboard:stage_times' %}" hx-trigger="load" hx-swap="innerHTML">
+    <h3 class="card-title">8.2 Tiempo promedio por etapa (Bonita)</h3>
+    <p class="text-sm text-slate-500">Consultando la API de Bonita...</p>
+  </div>
+
+  <div class="card card-body">
+    <h3 class="card-title">8.3 Resolucion en red (consorcios)</h3>
+    <p class="text-sm text-slate-500 mb-3">
+      {{ consortium.multi_ong_emergencies }} de {{ consortium.adjudicated_emergencies }} emergencias adjudicadas con ofertas de 2 o mas ONGs:
+      <span class="font-medium text-slate-900">{{ consortium.pct }}%</span>
+    </p>
+    {% if consortium.shares %}
+      <div class="h-64"><canvas id="chart-shares" aria-label="Participacion por ONG"></canvas></div>
+    {% else %}<p class="empty-state">Sin ofertas adjudicadas.</p>{% endif %}
+  </div>
+
+  <div class="card card-body">
+    <h3 class="card-title">8.4 Uso de los recursos de la red</h3>
+    <p class="text-sm text-slate-500 mb-3">
+      Adjudicado en emergencias abiertas sobre inventario declarado. Unidades adjudicadas en el mes:
+      <span class="font-medium text-slate-900">{{ utilization.mobilized_this_month }}</span>
+    </p>
+    {% if utilization.by_resource %}
+      <div class="h-64"><canvas id="chart-utilization" aria-label="Uso por tipo de recurso"></canvas></div>
+    {% else %}<p class="empty-state">Sin inventario ni compromisos.</p>{% endif %}
+  </div>
+</div>
+
+{{ charts|json_script:"chart-data" }}
+<script>
+  (() => {
+    if (!window.Chart) return;
+    const data = JSON.parse(document.getElementById("chart-data").textContent);
+    const LEVEL = { green: "#16a34a", amber: "#d97706", red: "#dc2626" };
+    const pctAxis = { beginAtZero: true, ticks: { callback: (v) => v + "%" } };
+    const draw = (id, config) => {
+      const el = document.getElementById(id);
+      if (el) new Chart(el, { ...config, options: { maintainAspectRatio: false, ...config.options } });
+    };
+    draw("chart-coverage", {
+      type: "bar",
+      data: {
+        labels: data.coverage.map((r) => r.label),
+        datasets: [{ label: "Cobertura %", data: data.coverage.map((r) => r.pct), backgroundColor: "#334155" }],
+      },
+      options: {
+        scales: { y: pctAxis },
+        plugins: { tooltip: { callbacks: { afterLabel: (c) => {
+          const r = data.coverage[c.dataIndex];
+          return r.enabled + " de " + r.required + " unidades";
+        } } } },
+      },
+    });
+    draw("chart-shares", {
+      type: "doughnut",
+      data: {
+        labels: data.shares.map((r) => r.ong),
+        datasets: [{ data: data.shares.map((r) => r.units) }],
+      },
+      options: { plugins: { legend: { position: "bottom" } } },
+    });
+    draw("chart-utilization", {
+      type: "bar",
+      data: {
+        labels: data.utilization.map((r) => r.label),
+        datasets: [{
+          label: "Uso %",
+          data: data.utilization.map((r) => r.pct === null ? 100 : r.pct),
+          backgroundColor: data.utilization.map((r) => LEVEL[r.level]),
+        }],
+      },
+      options: {
+        scales: { y: pctAxis },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { afterLabel: (c) => {
+            const r = data.utilization[c.dataIndex];
+            return r.committed + " comprometidas / " + r.inventory + " en inventario";
+          } } },
+        },
+      },
+    });
+  })();
+</script>
 {% endblock %}

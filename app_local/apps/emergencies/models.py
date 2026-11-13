@@ -30,6 +30,7 @@ class EmergencyStatus(models.TextChoices):
     LOTS_PUBLISHED = "lots_published", "Lotes publicados"
     AWAITING_VALIDATION = "awaiting_validation", "Esperando validacion"
     AWAITING_DECISION = "awaiting_decision", "Esperando decision del coordinador"
+    AWAITING_ADJUDICATION = "awaiting_adjudication", "Esperando adjudicacion"
     ADJUDICATED = "adjudicated", "Adjudicada"
     EXECUTING = "executing", "En ejecucion"
     CLOSED = "closed", "Cerrada"
@@ -38,6 +39,8 @@ class EmergencyStatus(models.TextChoices):
 # Offer statuses shown to other ONGs (drafts, withdrawn and rejected offers stay private).
 # Plain strings to avoid importing apps.offers (it imports this module).
 VISIBLE_OFFER_STATUSES = ("submitted", "validated", "adjudicated")
+# Offer assignments that the national validation enabled (plain strings, same reason).
+ENABLED_ASSIGNMENTS = ("primary", "support")
 
 
 class Emergency(models.Model):
@@ -151,3 +154,22 @@ class Lot(models.Model):
             o.quantity_committed
             for o in self.offers.filter(status__in=["validated", "adjudicated"])
         )
+
+    # Coverage from the national validation, computed like the national API does:
+    # a lot is covered when it has a primary offer and enough enabled units.
+    # They read self.offers.all() so a prefetch_related("offers") avoids extra queries.
+    @property
+    def quantity_enabled(self) -> int:
+        return sum(
+            o.quantity_enabled or 0
+            for o in self.offers.all()
+            if o.assignment in ENABLED_ASSIGNMENTS
+        )
+
+    @property
+    def has_primary(self) -> bool:
+        return any(o.assignment == "primary" for o in self.offers.all())
+
+    @property
+    def is_covered(self) -> bool:
+        return self.has_primary and self.quantity_enabled >= self.quantity_required

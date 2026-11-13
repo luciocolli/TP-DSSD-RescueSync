@@ -23,4 +23,6 @@ def role_flags(request):
             "current_role": u.role,
         }
     )
+    if u.role == ROLE_ONG and u.ong_id:
+        ctx["unread_notifications"] = u.ong.notifications.filter(read_at__isnull=True).count()
     return ctx

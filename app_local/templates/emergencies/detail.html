@@ -6,7 +6,26 @@
     <h1 class="page-title break-words">{{ emergency.zone }}</h1>
     <p class="text-sm text-slate-500">{{ emergency.municipality.name }}</p>
   </div>
-  {% include "_status_badge.html" with status=emergency.status label=emergency.get_status_display %}
+  <div class="flex flex-wrap items-center gap-2">
+    {% include "_status_badge.html" with status=emergency.status label=emergency.get_status_display %}
+    {% if is_coordinador and emergency.status == 'awaiting_decision' %}
+      <a href="{% url 'emergencies:decide' emergency.pk %}" class="btn btn-primary btn-sm">Decidir curso de accion</a>
+    {% endif %}
+    {% if is_operador and emergency.status == 'awaiting_adjudication' and emergency.municipality_id == user.municipality_id %}
+      <a href="{% url 'emergencies:adjudicate' emergency.pk %}" class="btn btn-primary btn-sm">Adjudicar ofertas</a>
+    {% endif %}
+    {% if is_coordinador and emergency.status == 'adjudicated' %}
+      <form method="post" action="{% url 'emergencies:start_execution' emergency.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-primary btn-sm">Iniciar ejecucion</button>
+      </form>
+    {% endif %}
+    {% if emergency.status == 'adjudicated' or emergency.status == 'executing' %}
+      {% if is_coordinador or is_auditor %}
+        <a href="{% url 'emergencies:monitor' %}" class="btn btn-secondary btn-sm">Monitoreo</a>
+      {% endif %}
+    {% endif %}
+  </div>
 </div>
 
 <div class="card card-body mb-6">
@@ -31,17 +50,18 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>Recurso</th><th>Cantidad</th><th>Cubierto</th></tr>
+        <tr><th>Recurso</th><th>Cantidad</th><th>Habilitado (Nacional)</th><th>Cubierto</th></tr>
       </thead>
       <tbody>
         {% for lot in lots %}
           <tr>
             <td class="text-slate-900">{{ lot.get_resource_type_display }}</td>
             <td>{{ lot.quantity_required }}</td>
+            <td>{{ lot.quantity_enabled }}</td>
             <td>{{ lot.quantity_covered }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="3" class="empty-state">Aun sin lotes.</td></tr>
+          <tr><td colspan="4" class="empty-state">Aun sin lotes.</td></tr>
         {% endfor %}
       </tbody>
     </table>

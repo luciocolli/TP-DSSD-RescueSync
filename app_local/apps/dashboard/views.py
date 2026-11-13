@@ -1,15 +1,22 @@
 """Dashboard views for auditor/directivo role.
 
-Read-only aggregations across emergencies, offers, ONGs.
+Read-only aggregations across emergencies, offers, ONGs, plus the section 8 metrics
+(apps.dashboard.metrics), the Bonita stage times (HTMX partial) and the data export.
 """
 
-from django.db.models import Count, Q
-from django.shortcuts import render
+import csv
 
-from apps.accounts.decorators import role_required
+from django.db.models import Count, Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.utils import timezone
+
+from apps.accounts.decorators import htmx_only, role_required
 from apps.emergencies.models import VISIBLE_OFFER_STATUSES, Emergency, EmergencyStatus, Lot
 from apps.offers.models import Offer, OfferStatus
 from apps.organizations.models import ONG
+
+from . import metrics
 
 
 def _bucket_by_status(queryset, choices_enum):
@@ -43,6 +50,9 @@ def dashboard_home(request):
         if emergencies_with_offers
         else 0
     )
+    coverage = metrics.coverage()
+    consortium = metrics.consortium()
+    utilization = metrics.utilization()
 
     context = {
         "emergencies_by_status": emergencies_by_status,
@@ -53,5 +63,79 @@ def dashboard_home(request):
         "total_lots": total_lots,
         "multi_ong_emergencies": multi_ong_emergencies,
         "multi_ong_emergencies_pct": multi_ong_emergencies_pct,
+        "coverage": coverage,
+        "consortium": consortium,
+        "utilization": utilization,
+        "charts": {
+            "coverage": coverage["by_resource"],
+            "shares": consortium["shares"],
+            "utilization": utilization["by_resource"],
+            "emergencies": emergencies_by_status,
+        },
     }
     return render(request, "dashboard/home.html", context)
+
+
+@htmx_only
+@role_required("auditor", "centro_coordinador", "representante_ong")
+def stage_times(request):
+    """HTMX partial: metric 8.2 from the Bonita API, loaded after the page so it never blocks."""
+    return render(
+        request, "dashboard/_stage_times.html", {"stage_times": metrics.bonita_stage_times()}
+    )
+
+
+def _snapshot() -> dict:
+    return {
+        "generated_at": timezone.now().isoformat(),
+        "coverage": metrics.coverage(),
+        "consortium": metrics.consortium(),
+        "utilization": metrics.utilization(),
+        "stage_times": metrics.bonita_stage_times(),
+    }
+
+
+def _csv_rows(snapshot: dict):
+    yield ["metrica", "dimension", "clave", "valor_1", "valor_2", "porcentaje"]
+    for dimension in ("by_resource", "by_severity"):
+        for r in snapshot["coverage"][dimension]:
+            yield ["8.1 cobertura", dimension, r["label"], r["required"], r["enabled"], r["pct"]]
+    for r in (snapshot["stage_times"] or {}).get("stages", []):
+        yield ["8.2 tiempo por etapa (h)", "stage", r["stage"], r["avg_hours"], r["cases"], ""]
+    c = snapshot["consortium"]
+    yield [
+        "8.3 consorcios",
+        "total",
+        "emergencias adjudicadas",
+        c["adjudicated_emergencies"],
+        c["multi_ong_emergencies"],
+        c["pct"],
+    ]
+    for r in c["shares"]:
+        yield ["8.3 consorcios", "ong", r["ong"], r["units"], "", r["pct"]]
+    for r in snapshot["utilization"]["by_resource"]:
+        yield [
+            "8.4 uso de recursos",
+            "resource",
+            r["label"],
+            r["committed"],
+            r["inventory"],
+            r["pct"],
+        ]
+    mobilized = snapshot["utilization"]["mobilized_this_month"]
+    yield ["8.4 uso de recursos", "mes", "unidades adjudicadas en el mes", mobilized, "", ""]
+
+
+@role_required("auditor", "centro_coordinador")
+def export(request):
+    """Structured export of the section 8 metrics: ?format=json (default) or ?format=csv."""
+    snapshot = _snapshot()
+    stamp = timezone.localtime().strftime("%Y%m%d-%H%M")
+    if request.GET.get("format") == "csv":
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="rescuesync-metricas-{stamp}.csv"'
+        csv.writer(response).writerows(_csv_rows(snapshot))
+        return response
+    response = JsonResponse(snapshot, json_dumps_params={"ensure_ascii": False, "indent": 2})
+    response["Content-Disposition"] = f'attachment; filename="rescuesync-metricas-{stamp}.json"'
+    return response

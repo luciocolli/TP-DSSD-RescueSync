@@ -4,7 +4,9 @@ Plataforma web local que implementa los formularios y logica de negocio del fluj
 
 Stack: **Django 5.1 + DRF + HTMX 2 + Tailwind (CDN) + PostgreSQL 16 + uv**.
 
-El orquestador BPM (timer events, compuertas, caminos alternativos) vive en Bonita; esta app persiste emergencias, lotes y ofertas localmente, avanza tareas humanas del proceso y expone el endpoint que Bonita consume al vencer el temporizador.
+El orquestador BPM (timer events, compuertas, caminos alternativos) vive en Bonita; esta app persiste emergencias, lotes y ofertas localmente, avanza tareas humanas del proceso y expone los endpoints que Bonita consume al vencer el temporizador y al terminar la validacion nacional.
+
+Lo que hay que configurar en Bonita Studio para que el flujo completo funcione esta en [`docs/Configuracion-Bonita.md`](../docs/Configuracion-Bonita.md).
 
 ---
 
@@ -38,7 +40,7 @@ Login en: <http://localhost:8000/accounts/login/>
 |---|---|
 | `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` | Configuracion base de Django |
 | `DATABASE_URL` | PostgreSQL (`postgres://rescuesync:rescuesync@localhost:5432/rescuesync`) |
-| `BONITA_URL`, `BONITA_USERNAME`, `BONITA_PASSWORD` | Acceso REST a Bonita (usuario tecnico por defecto) |
+| `BONITA_URL`, `BONITA_USERNAME`, `BONITA_PASSWORD` | Acceso REST a Bonita (usuario tecnico por defecto; necesita perfil Administrator para leer variables de casos y la metrica 8.2) |
 | `BONITA_PROCESS_ID` | **Nombre** del proceso en Bonita; el cliente lo resuelve al id numerico |
 | `BONITA_API_TOKEN` | Token esperado en el header `X-Internal-Token` del callback de Bonita |
 | `BONITA_TIMEOUT_SECONDS` | Opcional, timeout HTTP hacia Bonita (default 10) |
@@ -61,10 +63,11 @@ Login en: <http://localhost:8000/accounts/login/>
 - 3 municipios de Buenos Aires (La Plata, Quilmes, Pergamino)
 - 4 ONGs (Cruz Roja, Caritas, Medicos Sin Fronteras, Bomberos Voluntarios La Plata) con 8 certificaciones y 13 items de inventario
 - 11 usuarios (1 superusuario, 3 operadores, 1 coordinador, 4 representantes, 2 auditores: sistema.nacional y auditor.directivo); cada representante queda vinculado a exactamente una ONG via `User.ong`
-- 5 emergencias (una por cada status del flujo: registrada, lotes publicados, esperando validacion, adjudicada, cerrada), cada una con provincia y localidad de Georef, y 10 lotes entre todas
-- 12 ofertas distribuidas en todos los estados (draft, submitted, validated, rejected, adjudicated, withdrawn). La ONG del representante es la duena de la oferta (`Offer.ong`). Las ofertas no etiquetan ONGs participantes: el consorcio es implicito, son las ONGs con ofertas en la misma emergencia (la emergencia de Quilmes, con lotes publicados, tiene ofertas de Cruz Roja, MSF y Caritas)
+- 8 emergencias, una por cada status del flujo (registrada, lotes publicados, esperando validacion, esperando decision del coordinador, esperando adjudicacion, adjudicada, en ejecucion, cerrada), cada una con provincia y localidad de Georef, y 15 lotes entre todas
+- 19 ofertas distribuidas en todos los estados (draft, submitted, validated, rejected, adjudicated, withdrawn). Las validadas y adjudicadas traen el resultado de la validacion nacional (principal o apoyo, cantidad habilitada) y en la emergencia en ejecucion Caritas ya marco sus actividades como finalizadas. La ONG del representante es la duena de la oferta (`Offer.ong`). Las ofertas no etiquetan ONGs participantes: el consorcio es implicito, son las ONGs con ofertas en la misma emergencia (la emergencia de Quilmes, con lotes publicados, tiene ofertas de Cruz Roja, MSF y Caritas)
 - 4 `OfferVersion` (2 ofertas con v1 + v2 para demostrar trazabilidad)
-- 5 `ProcessInstance` (vía `start_emergency_process`, que es best-effort — ver nota sobre Bonita mas abajo)
+- Notificaciones de adjudicacion para las ONGs de las emergencias adjudicadas
+- 8 `ProcessInstance` (vía `start_emergency_process`, que es best-effort — ver nota sobre Bonita mas abajo)
 
 El comando es **idempotente**: correrlo dos veces no duplica nada. `make seed-reset` vacia la base de datos completa (`manage.py flush`: borra todos los registros, incluidos los cargados a mano, sesiones y georef; las tablas y migraciones quedan) y vuelve a cargar georef y el seed desde cero. `seed_demo --reset` sigue disponible para borrar solo los registros del seed.
 
@@ -77,13 +80,13 @@ Despues de actualizar desde una version anterior del seed, correr `make seed-res
 | Usuario | Rol | Alcance | Que ve |
 |---|---|---|---|
 | `admin` | superuser | acceso total | todo, incluyendo `/admin/` |
-| `operador.municipal` | Operador Municipal | Municipalidad de La Plata | 2 emergencias registradas por el |
+| `operador.municipal` | Operador Municipal | Municipalidad de La Plata | 5 emergencias registradas por el (una esperando adjudicacion, en Berisso) |
 | `operador.quilmes` | Operador Municipal | Municipalidad de Quilmes | 2 emergencias registradas por el |
 | `operador.pergamino` | Operador Municipal | Municipalidad de Pergamino | 1 emergencia registrada por el |
-| `coordinador.regional` | Centro Coordinador Regional | todo el pais | todas las emergencias, lotes y ofertas; dashboard de supervision |
-| `representante.ong` | Representante de ONG | Cruz Roja Argentina | 5 ofertas propias (2 submitted, 1 draft, 1 validated, 1 rejected) |
-| `representante.caritas` | Representante de ONG | Caritas Argentina | 2 ofertas propias (1 adjudicated, 1 submitted en Quilmes) |
-| `representante.msf` | Representante de ONG | Medicos Sin Fronteras | 3 ofertas propias (withdrawn, submitted, adjudicated) |
+| `coordinador.regional` | Centro Coordinador Regional | todo el pais | todas las emergencias, lotes y ofertas; decision en City Bell; monitoreo; dashboard de supervision |
+| `representante.ong` | Representante de ONG | Cruz Roja Argentina | 8 ofertas propias; una adjudicada en ejecucion (Ensenada) para marcar como finalizada |
+| `representante.caritas` | Representante de ONG | Caritas Argentina | 5 ofertas propias (adjudicadas, validadas y submitted) |
+| `representante.msf` | Representante de ONG | Medicos Sin Fronteras | 4 ofertas propias (withdrawn, submitted, validated, adjudicated) |
 | `representante.bomberos` | Representante de ONG | Bomberos Voluntarios La Plata | 2 ofertas propias (1 validated, 1 adjudicated) |
 | `sistema.nacional` | Sistema Nacional (rol local auditor) | todo el pais | solo lectura, igual que el auditor |
 | `auditor.directivo` | Auditor / Directivo | todo el pais | emergencias, ofertas y casos Bonita en solo lectura; dashboard con totales y desgloses por estado |
@@ -94,9 +97,14 @@ Despues de actualizar desde una version anterior del seed, correr `make seed-res
 2. Login como `coordinador.regional` -> entrar a esa emergencia y cargar lotes desde "agregar lotes". Al guardar el primer lote la emergencia pasa a "lotes publicados" y se avanza la tarea de Bonita.
 3. Login como `representante.ong` -> cargar una oferta para un lote de una emergencia en "lotes publicados". Al elegir el lote, a la derecha se ven en solo lectura las ofertas de las otras ONGs para esa emergencia. Se puede editar (genera una nueva version) mientras la emergencia siga en ese estado.
 4. Cuando vence el timer, Bonita consulta `GET /api/emergencies/<id>/offers/` y la emergencia pasa a "esperando validacion" (se puede simular con `curl` y el header `X-Internal-Token`).
-5. Login como `auditor.directivo` -> ver el dashboard (totales, emergencias y ofertas por estado, % de emergencias con ofertas de 2 o mas ONGs) y `/bonita/cases/`.
+5. Bonita valida en la API nacional y reenvia la respuesta a `POST /api/emergencies/<id>/validation/`: las ofertas quedan validadas (principal o apoyo) o rechazadas, y la emergencia pasa a "esperando decision del coordinador" (lotes sin cubrir) o a "esperando adjudicacion".
+6. Si faltan lotes: `coordinador.regional` -> detalle de la emergencia -> "Decidir curso de accion" (reabrir la convocatoria, reformular lotes o continuar con cobertura parcial).
+7. `operador.municipal` -> detalle de la emergencia -> "Adjudicar ofertas": elige entre las validadas. Las elegidas quedan adjudicadas, las demas rechazadas, y cada ONG recibe la notificacion (menu "Notificaciones").
+8. `coordinador.regional` -> "Iniciar ejecucion" (o desde "Monitoreo"), que muestra por ONG si ya termino y el resultado del compromiso nacional.
+9. Cada representante abre su oferta adjudicada -> "Marcar actividades finalizadas". Cuando terminan todas las ONGs la emergencia se cierra y Bonita libera los recursos.
+10. Login como `auditor.directivo` -> dashboard con las 4 metricas del informe (graficos interactivos, exportacion CSV/JSON) y `/bonita/cases/`.
 
-La validacion y adjudicacion de ofertas no tiene pantalla propia: hoy los estados `validated`/`adjudicated` se ven en los datos del seed o se modifican desde `/admin/`.
+Los datos del seed tienen casos de Bonita que no avanzaron junto con ellos: para probar con Bonita las tareas posteriores al temporizador, crear una emergencia nueva. La prueba de punta a punta esta en `docs/Configuracion-Bonita.md`, seccion 12.
 
 ### Nota sobre Bonita
 
@@ -114,14 +122,12 @@ Para que las `ProcessInstance` queden con `status="started"` hay que:
 
 | Rol | Acceso |
 |---|---|
-| **Operador Municipal** | Registrar emergencias y ver las de su municipio, consultar ONGs |
-| **Centro Coordinador Regional** | Ver todas las emergencias y ofertas, desglosar en lotes, ver casos Bonita y dashboard |
-| **Representante de ONG** | Cargar/editar ofertas de su ONG dentro de la ventana, ver de solo lectura las ofertas de otras ONGs en la misma emergencia, ver dashboard y datos de ONGs |
-| **Auditor / Directivo** | Solo lectura: emergencias, ofertas, casos Bonita y dashboard |
+| **Operador Municipal** | Registrar emergencias y ver las de su municipio, adjudicar las ofertas validadas de su municipio, consultar ONGs |
+| **Centro Coordinador Regional** | Ver todas las emergencias y ofertas, desglosar en lotes, decidir el curso de accion ante cobertura insuficiente, iniciar y monitorear la ejecucion, ver casos Bonita, dashboard y exportacion |
+| **Representante de ONG** | Cargar/editar/retirar ofertas de su ONG dentro de la ventana, ver de solo lectura las ofertas de otras ONGs en la misma emergencia, gestionar el inventario de su ONG, ver notificaciones de adjudicacion, marcar actividades finalizadas, ver dashboard y datos de ONGs |
+| **Auditor / Directivo** | Solo lectura: emergencias, ofertas, monitoreo, casos Bonita, dashboard y exportacion |
 
-Pendiente (no implementado en la UI): seleccion/adjudicacion de ofertas por el operador, gestion de inventario por la ONG, marcado de actividades finalizadas y exportacion de datos.
-
-El campo `User.role` mapea 1:1 con un `Group` de Django. Decorador `@role_required(...)` para vistas y `IsInRole` permission para DRF (los viewsets de `/api/` hoy solo exigen usuario autenticado).
+El campo `User.role` mapea 1:1 con un `Group` de Django. Decorador `@role_required(...)` para vistas y `IsInRole` permission para DRF. Los viewsets de `/api/emergencies/` y `/api/offers/` son de solo lectura y filtran por rol (operador: su municipio; representante: su ONG; las emergencias no estan disponibles para representantes).
 
 ---
 
@@ -133,11 +139,11 @@ app_local/
 ├── apps/
 │   ├── accounts/       # User custom, Municipality, RBAC, BonitaAuthBackend, seed_demo
 │   ├── geo/            # Province, Locality (datos Georef), load_georef, parcial HTMX
-│   ├── emergencies/    # Emergency, Lot
-│   ├── organizations/  # ONG, Certification, InventoryItem
-│   ├── offers/         # Offer, OfferVersion, parcial HTMX de ofertas de otras ONGs
-│   ├── bonita/         # BonitaClient, services, ProcessInstance, callback y casos
-│   └── dashboard/      # Vistas de solo lectura (totales y desgloses, sin modelos)
+│   ├── emergencies/    # Emergency, Lot; decision, adjudicacion, ejecucion y monitoreo
+│   ├── organizations/  # ONG, Certification, InventoryItem; inventario de la ONG
+│   ├── offers/         # Offer, OfferVersion, Notification; parciales HTMX, retiro y finalizacion
+│   ├── bonita/         # BonitaClient, services, ProcessInstance, callbacks y casos
+│   └── dashboard/      # Metricas de la seccion 8 (metrics.py), graficos y exportacion, sin modelos
 ├── templates/      # base.html + templates por app
 ├── tests/          # checks de todo el proyecto (test_config.py)
 ├── static/         # CSS/JS propios (Tailwind via CDN en base.html)
@@ -151,6 +157,9 @@ Todo el HTTP vive en `apps.bonita.client.BonitaClient`; las llamadas de proceso 
 - **Alta de emergencia**: `start_emergency_process()` resuelve el id del proceso por nombre (`BONITA_PROCESS_ID`), lo instancia con los inputs de contrato `emergencia_id_input` y `duracion_minutos_input`, y ejecuta automaticamente la tarea humana "Registrar Emergencia". Si falla, la `ProcessInstance` queda con `status="error"` y `last_error`.
 - **Carga de lotes**: al guardar lotes en una emergencia "registrada", pasa a "lotes publicados" y `advance_lot_publication()` ejecuta la tarea "Revisar informacion y desglosar en Lotes de Necesidades".
 - **Entrada**: al vencer el timer Bonita llama `GET /api/emergencies/<id>/offers/` (header `X-Internal-Token` = `BONITA_API_TOKEN`) y recibe el consolidado de ofertas (ademas de `severity` y `lots`, y por oferta `ong_tax_id`; ya no se envia `partner_tax_ids`, que la API nacional toma como `[]`). Bonita reenvia ese payload tal cual a la API nacional (`POST /api/validations/` y `/api/emergencies/<id>/commitments/`). Por defecto excluye ofertas en borrador, retiradas o con cantidad 0, y lotes con cantidad requerida 0; `?status=<estado>` filtra por estado (ej. `adjudicated`; estado desconocido: 400). Efecto lateral: una emergencia en "lotes publicados" pasa a "esperando validacion", lo que cierra la recepcion de ofertas.
+- **Validacion**: al terminar "Validacion Externa" Bonita reenvia la respuesta de la API nacional a `POST /api/emergencies/<id>/validation/` (mismo header). Las ofertas guardan `assignment` (principal, apoyo o no habilitada), `quantity_enabled` y `validation_reasons`; las habilitadas pasan a `validated`, las no habilitadas a `rejected`, y la emergencia a `awaiting_decision` o `awaiting_adjudication` segun `all_lots_covered`. Idempotente.
+- **Tareas posteriores**: `complete_task()` reclama y ejecuta una tarea humana del caso como el usuario logueado: "Decidir Curso de Accion" (`inputDecision`), "Seleccionar y Adjudicar Ofertas" (`ofertasAdjudicadasInput`, el JSON de las ofertas adjudicadas que Bonita compromete), "Monitorear tareas" y "Recibe notificacion y marca actividades finalizadas" (cuando terminaron todas las ONGs adjudicadas). Si Bonita falla, el estado local avanza igual y el error queda en la `ProcessInstance`.
+- **Lectura**: Monitoreo lee la variable de caso `codigo_compromiso` (`GET /API/bpm/caseVariable/...`) y el dashboard las etapas archivadas (`GET /API/bpm/archivedFlowNode`) para la metrica 8.2.
 - **Estado**: `bonita.ProcessInstance` vincula cada emergencia con su caso Bonita.
 - **Identidad**: si la sesion tiene credenciales Bonita (login via Bonita), las tareas se ejecutan con ese usuario; si no, con `BONITA_USERNAME`/`BONITA_PASSWORD`.
 
@@ -169,23 +178,35 @@ Los parciales HTMX (`/offers/lots/`, `/offers/other/`, `/geo/localities/`) solo 
 | `/` | GET | cualquiera | redirige a `/dashboard/` |
 | `/accounts/login/`, `/accounts/logout/`, `/accounts/signup/` | GET/POST | publico | sesion y alta de usuarios |
 | `/accounts/redirect/` | GET | autenticado | pagina de inicio segun rol |
-| `/dashboard/` | GET | auditor, coordinador, representante ONG | totales y desgloses por estado |
+| `/dashboard/` | GET | auditor, coordinador, representante ONG | totales, desgloses por estado y metricas 8.1, 8.3 y 8.4 con graficos |
+| `/dashboard/stage-times/` | GET | auditor, coordinador, representante ONG | parcial HTMX: metrica 8.2 desde la API de Bonita |
+| `/dashboard/export/?format=csv\|json` | GET | auditor, coordinador | exportacion de las metricas |
 | `/emergencies/` | GET | operador, coordinador, auditor | listado (operador: solo su municipio) |
 | `/emergencies/new/` | GET/POST | operador | registrar emergencia e iniciar proceso Bonita |
-| `/emergencies/<id>/` | GET | operador, coordinador, auditor | detalle con lotes y ofertas |
+| `/emergencies/<id>/` | GET | operador, coordinador, auditor | detalle con lotes, cobertura y acciones segun el estado |
 | `/emergencies/<id>/lots/new/` | GET/POST | coordinador | cargar lotes y avanzar Bonita |
+| `/emergencies/<id>/decide/` | GET/POST | coordinador | decidir curso de accion (emergencia esperando decision) |
+| `/emergencies/<id>/adjudicate/` | GET/POST | operador (su municipio) | adjudicar ofertas validadas y notificar a las ONGs |
+| `/emergencies/<id>/start-execution/` | POST | coordinador | iniciar la ejecucion ("Monitorear tareas") |
+| `/emergencies/monitor/` | GET | coordinador, auditor | avance por ONG y resultado del compromiso nacional |
 | `/offers/` | GET | representante ONG, coordinador, auditor | listado (representante: solo las de su ONG) |
 | `/offers/new/` | GET/POST | representante ONG | crear oferta (emergencia en "lotes publicados") |
 | `/offers/lots/?emergency=<id>` | GET | representante ONG | parcial HTMX: lotes de la emergencia (si esta en "lotes publicados") |
 | `/offers/other/?emergency=<id>` | GET | representante ONG | parcial HTMX: ofertas de otras ONGs en la emergencia (solo lectura) |
 | `/offers/<id>/` | GET | representante ONG (duena), coordinador, auditor | detalle, versiones y otras ONGs en la emergencia |
 | `/offers/<id>/edit/` | GET/POST | representante ONG (duena) | editar oferta, genera nueva version |
+| `/offers/<id>/withdraw/` | POST | representante ONG (duena) | retirar la oferta dentro de la ventana (nueva version) |
+| `/offers/emergency/<id>/finish/` | POST | representante ONG adjudicado | marcar actividades finalizadas; la ultima ONG cierra la emergencia |
+| `/offers/notifications/` | GET | representante ONG | notificaciones de adjudicacion de su ONG |
 | `/organizations/`, `/organizations/<id>/` | GET | los 4 roles | ONGs, certificaciones e inventario |
+| `/organizations/inventory/` (`new/`, `<id>/edit/`, `<id>/delete/`) | GET/POST | representante ONG | inventario de su ONG |
 | `/bonita/cases/` | GET | coordinador, auditor | casos Bonita (`ProcessInstance`) |
 | `/geo/localities/?province=<id>` | GET | autenticado | parcial HTMX de localidades |
 | `/api/auth/token/` | POST | publico | token DRF |
-| `/api/emergencies/`, `/api/offers/` | REST (router DRF) | autenticado | CRUD via DRF |
+| `/api/emergencies/` | GET (solo lectura) | operador (su municipio), coordinador, auditor | emergencias con lotes |
+| `/api/offers/` | GET (solo lectura) | los 4 roles, filtrado por rol | ofertas |
 | `/api/emergencies/<id>/offers/` | GET | Bonita (`X-Internal-Token`) | consolidado de ofertas para la API nacional; `?status=<estado>` opcional (ver arriba) |
+| `/api/emergencies/<id>/validation/` | POST | Bonita (`X-Internal-Token`) | resultado de la validacion nacional (ver arriba) |
 | `/api/schema/`, `/api/docs/`, `/api/redoc/` | GET | publico | OpenAPI; solo con `DJANGO_DEBUG=true` |
 | `/admin/` | - | staff | Django admin |
 
@@ -197,4 +218,4 @@ Los parciales HTMX (`/offers/lots/`, `/offers/other/`, `/geo/localities/`) solo 
 - **Modelos**: `User` custom; todo FK tiene `related_name` explicito.
 - **Tests**: pytest, una carpeta `apps/<app>/tests/` por app (`test_*.py` por tema) mas `tests/test_config.py` para chequeos globales (`makemigrations --check`, admin, token). Fixtures compartidas en `conftest.py`. Requiere PostgreSQL corriendo (`make up`); el HTTP hacia Bonita esta bloqueado en tests (fixture autouse `block_bonita_http`). Un test puntual: `uv run pytest apps/offers/tests/test_versioning.py::test_name -q`.
 - **Settings**: 100% por env vars (`django-environ`); nunca secretos en repo.
-- **Dependencias** (via `uv add`, solo si se justifican): Django, DRF, django-environ, psycopg, httpx, whitenoise y drf-spectacular; dev: pytest, pytest-django y ruff.
+- **Dependencias** (via `uv add`, solo si se justifican): Django, DRF, django-environ, psycopg, httpx, whitenoise y drf-spectacular; dev: pytest, pytest-django y ruff. Los graficos del dashboard usan Chart.js 4.4.1 por CDN, solo en esa pagina (sin dependencia Python).

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Decidir curso de accion{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto">
+  <div class="page-header">
+    <div class="min-w-0">
+      <h1 class="page-title">Decidir curso de accion</h1>
+      <p class="text-sm text-slate-500 break-words">
+        <a href="{{ emergency.get_absolute_url }}" class="underline hover:text-slate-700">{{ emergency.zone }}</a>
+        - {{ emergency.get_severity_display }}
+      </p>
+    </div>
+    {% include "_status_badge.html" with status=emergency.status label=emergency.get_status_display %}
+  </div>
+
+  <p class="mb-4 text-sm text-slate-600">
+    Vencio la convocatoria y el Sistema Nacional no cubrio todos los lotes. Revisa la cobertura y elegi como seguir.
+  </p>
+
+  <div class="card overflow-hidden mb-6">
+    <div class="px-4 py-3 border-b border-slate-200"><h2 class="card-title">Cobertura por lote</h2></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Recurso</th><th>Requerido</th><th>Habilitado</th><th>Oferta principal</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+          {% for lot in lots %}
+            <tr>
+              <td class="text-slate-900">{{ lot.get_resource_type_display }}</td>
+              <td>{{ lot.quantity_required }}</td>
+              <td>{{ lot.quantity_enabled }}</td>
+              <td>{% if lot.has_primary %}Si{% else %}No{% endif %}</td>
+              <td>
+                {% if lot.is_covered %}<span class="badge badge-green">Cubierto</span>
+                {% else %}<span class="badge badge-red">Sin cubrir</span>{% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="empty-state">Sin lotes.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <form method="post" class="card card-body space-y-4">
+    {% csrf_token %}
+    <fieldset class="space-y-3">
+      <legend class="form-label">Curso de accion</legend>
+      {% for value, label in decisions.items %}
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="radio" name="decision" value="{{ value }}" class="mt-0.5" required>
+          <span>{{ label }}</span>
+        </label>
+      {% endfor %}
+    </fieldset>
+    <p class="form-help">
+      Reabrir o reformular vuelve a abrir la ventana de ofertas: las ofertas vuelven a quedar editables y se validan de nuevo.
+    </p>
+    <div class="form-actions">
+      <a href="{{ emergency.get_absolute_url }}" class="btn btn-secondary">Cancelar</a>
+      <button class="btn btn-primary">Confirmar decision</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

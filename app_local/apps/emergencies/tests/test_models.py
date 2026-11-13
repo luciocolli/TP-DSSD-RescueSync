@@ -1,5 +1,7 @@
 """Emergency and Lot model behavior."""
 
+import datetime
+
 import pytest
 
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
@@ -44,6 +46,10 @@ def test_defaults(muni, operador, locality):
 def test_emergencies_are_ordered_newest_first(make_emergency):
     first = make_emergency()
     second = make_emergency()
+    # Both rows can share created_at within one clock tick (Windows); make the order explicit.
+    Emergency.objects.filter(pk=second.pk).update(
+        created_at=first.created_at + datetime.timedelta(seconds=1)
+    )
     assert list(Emergency.objects.all()) == [second, first]
 
 

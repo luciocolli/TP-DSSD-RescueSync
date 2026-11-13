@@ -32,7 +32,7 @@ from apps.bonita.models import ProcessInstance
 from apps.bonita.services import start_emergency_process
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
 from apps.geo.models import Locality
-from apps.offers.models import Offer, OfferStatus, OfferVersion
+from apps.offers.models import Assignment, Notification, Offer, OfferStatus, OfferVersion
 from apps.organizations.models import ONG, Certification, InventoryItem
 
 User = get_user_model()
@@ -300,6 +300,31 @@ EMERGENCIES: list[dict[str, Any]] = [
         "operator_username": "operador.quilmes",
         "municipality_name": "Municipalidad de Quilmes",
     },
+    # Appended last so LOTS indices stay stable: one emergency per later process stage.
+    {
+        "locality": ("Buenos Aires", "City Bell"),
+        "disaster_type": "inundacion",
+        "severity": "critical",
+        "status": EmergencyStatus.AWAITING_DECISION,
+        "operator_username": "operador.municipal",
+        "municipality_name": "Municipalidad de La Plata",
+    },
+    {
+        "locality": ("Buenos Aires", "Berisso"),
+        "disaster_type": "incendio",
+        "severity": "high",
+        "status": EmergencyStatus.AWAITING_ADJUDICATION,
+        "operator_username": "operador.municipal",
+        "municipality_name": "Municipalidad de La Plata",
+    },
+    {
+        "locality": ("Buenos Aires", "Ensenada"),
+        "disaster_type": "inundacion",
+        "severity": "medium",
+        "status": EmergencyStatus.EXECUTING,
+        "operator_username": "operador.municipal",
+        "municipality_name": "Municipalidad de La Plata",
+    },
 ]
 
 
@@ -325,6 +350,14 @@ LOTS: list[tuple[int, str, int, str]] = [
     (3, "enfermeros", 100, "Turnos rotativos"),
     # E5 (closed)
     (4, "alimentos", 300, "Reposicion post-incendio"),
+    # E6 (awaiting_decision): lots not covered after the validation
+    (5, "medicos", 40, "Guardia en centros de evacuados"),
+    (5, "agua", 3000, "Agua segura"),
+    # E7 (awaiting_adjudication)
+    (6, "alimentos", 500, "Raciones calientes"),
+    # E8 (executing)
+    (7, "mantas", 300, "Centros de evacuacion"),
+    (7, "agua", 2000, "Distribucion barrial"),
 ]
 
 # Offers: (lot_index_in_LOTS, owner_tax_id, quantity_committed, status, submitted_by_username, notes)
@@ -417,7 +450,24 @@ OFFERS: list[tuple[int, str, int, str, str, str]] = [
         "representante.caritas",
         "Bidones desde deposito Quilmes",
     ),
+    # E6 (awaiting_decision): medicos covered, agua only as support and short.
+    (10, "30-34567890-1", 40, OfferStatus.VALIDATED, "representante.msf", "Medicos de guardia"),
+    (11, "30-12345678-9", 1000, OfferStatus.VALIDATED, "representante.ong", "Camion cisterna"),
+    # E7 (awaiting_adjudication): two ONGs on the same lot.
+    (12, "30-23456789-0", 500, OfferStatus.VALIDATED, "representante.caritas", "Cocina movil"),
+    (12, "30-12345678-9", 200, OfferStatus.VALIDATED, "representante.ong", "Refuerzo de raciones"),
+    # E8 (executing): Caritas already finished, Cruz Roja still working.
+    (13, "30-23456789-0", 300, OfferStatus.ADJUDICATED, "representante.caritas", "Mantas"),
+    (14, "30-12345678-9", 2000, OfferStatus.ADJUDICATED, "representante.ong", "Bidones"),
+    # E5 (closed)
+    (9, "30-23456789-0", 300, OfferStatus.ADJUDICATED, "representante.caritas", "Reposicion"),
 ]
+
+# National validation result of the seeded offers (see _seed_offers): validated and
+# adjudicated offers are primary with every unit enabled unless listed here as support.
+SUPPORT_OFFERS = {13, 15}
+# Offers whose ONG already marked its activities as finished.
+FINISHED_OFFERS = {16, 18}
 
 # OfferVersion snapshots for trazabilidad demo.
 # (offer_index_in_OFFERS, version_number, snapshot_dict, changed_by_username)
@@ -501,6 +551,7 @@ class Command(BaseCommand):
             lots = self._seed_lots(emergencies)
             offers = self._seed_offers(lots, ongs, users)
             self._seed_offer_versions(offers, users)
+            self._seed_notifications(offers)
             self._seed_process_instances(emergencies)
 
         self._print_summary()
@@ -670,7 +721,7 @@ class Command(BaseCommand):
 
     def _seed_offers(self, lots, ongs, users) -> list[Offer]:
         out: list[Offer] = []
-        for lot_idx, owner_tax_id, qty, status, submitter, notes in OFFERS:
+        for idx, (lot_idx, owner_tax_id, qty, status, submitter, notes) in enumerate(OFFERS):
             lot = lots[lot_idx]
             ong = ongs[owner_tax_id]
 
@@ -693,9 +744,42 @@ class Command(BaseCommand):
                     submitted_by=users[submitter],
                     submitted_at=timezone.now() if status != OfferStatus.DRAFT else None,
                 )
+            self._apply_validation(obj, idx)
             out.append(obj)
             self._log("Offer", obj, created)
         return out
+
+    def _apply_validation(self, offer: Offer, idx: int) -> None:
+        """Mirror the national validation and the execution progress on a seeded offer."""
+        if offer.status in (OfferStatus.VALIDATED, OfferStatus.ADJUDICATED):
+            offer.assignment = Assignment.SUPPORT if idx in SUPPORT_OFFERS else Assignment.PRIMARY
+            offer.quantity_enabled = offer.quantity_committed
+            offer.validation_reasons = ["Datos de demo."]
+        elif offer.status == OfferStatus.REJECTED:
+            offer.assignment = Assignment.NOT_ENABLED
+            offer.quantity_enabled = 0
+            offer.validation_reasons = ["Datos de demo."]
+        if idx in FINISHED_OFFERS and offer.finished_at is None:
+            offer.finished_at = timezone.now()
+        offer.save()
+
+    def _seed_notifications(self, offers) -> None:
+        """Adjudication notices for the ONGs of the adjudicated emergencies."""
+        for offer in offers:
+            if offer.status not in (OfferStatus.ADJUDICATED, OfferStatus.REJECTED):
+                continue
+            selected = offer.status == OfferStatus.ADJUDICATED
+            verb = "fue seleccionada" if selected else "no fue seleccionada"
+            obj, created = Notification.objects.get_or_create(
+                ong=offer.ong,
+                emergency=offer.lot.emergency,
+                message=(
+                    f"Tu oferta #{offer.pk} ({offer.lot.get_resource_type_display()} "
+                    f"x{offer.quantity_committed}) para {offer.lot.emergency.zone} {verb}."
+                ),
+                defaults={"selected": selected},
+            )
+            self._log("Notification", obj, created)
 
     def _seed_offer_versions(self, offers, users) -> None:
         for offer_idx, version_number, snapshot, changed_by in OFFER_VERSIONS:
@@ -730,6 +814,7 @@ class Command(BaseCommand):
             ("Lots", Lot.objects.all()),
             ("Offers", Offer.objects.all()),
             ("OfferVersions", OfferVersion.objects.all()),
+            ("Notifications", Notification.objects.all()),
             ("ProcessInstances", ProcessInstance.objects.all()),
         ]:
             self.stdout.write(f"  {label:<18} {qs.count()}")

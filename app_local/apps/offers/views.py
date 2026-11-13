@@ -5,10 +5,14 @@ read-only panel with the other ONGs' offers on it.
 """
 
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import htmx_only, role_required
+from apps.bonita.services import TASK_FINISH, bonita_credentials, complete_task
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
 
 from .forms import OfferForm
@@ -128,6 +132,11 @@ def offer_detail(request, pk: int):
         raise Http404
     versions = offer.versions.select_related("changed_by").all()
     other_ongs = offer.lot.emergency.partner_ongs.exclude(pk=offer.ong_id)
+    can_finish = (
+        offer.status == OfferStatus.ADJUDICATED
+        and offer.finished_at is None
+        and offer.lot.emergency.status == EmergencyStatus.EXECUTING
+    )
     return render(
         request,
         "offers/detail.html",
@@ -136,8 +145,76 @@ def offer_detail(request, pk: int):
             "versions": versions,
             "editable": _offer_editable(offer),
             "other_ongs": other_ongs,
+            "can_finish": can_finish,
         },
     )
+
+
+def _new_version(offer: Offer, user) -> None:
+    offer.version += 1
+    offer.save()
+    OfferVersion.objects.create(
+        offer=offer, version_number=offer.version, snapshot=offer.snapshot(), changed_by=user
+    )
+
+
+@role_required("representante_ong")
+@require_POST
+def offer_withdraw(request, pk: int):
+    """The ONG withdraws its offer while the window is open; it is kept as a new version."""
+    offer = get_object_or_404(Offer, pk=pk, ong=request.user.ong_id)
+    if not _offer_editable(offer):
+        messages.error(request, "La oferta ya no puede retirarse (ventana cerrada o validada).")
+        return redirect(offer.get_absolute_url())
+    offer.status = OfferStatus.WITHDRAWN
+    _new_version(offer, request.user)
+    messages.success(request, "Oferta retirada.")
+    return redirect(offer.get_absolute_url())
+
+
+@role_required("representante_ong")
+@require_POST
+def finish_activities(request, emergency_id: int):
+    """CU11: the ONG marks its activities in an executing emergency as finished.
+
+    The single Bonita task is completed once every adjudicated ONG has finished; Bonita then
+    releases the national resources and the emergency closes.
+    """
+    with transaction.atomic():
+        # Row lock: two ONGs finishing at once must not both complete the Bonita task.
+        emergency = get_object_or_404(
+            Emergency.objects.select_for_update(), pk=emergency_id, status=EmergencyStatus.EXECUTING
+        )
+        adjudicated = Offer.objects.filter(lot__emergency=emergency, status=OfferStatus.ADJUDICATED)
+        mine = adjudicated.filter(ong=request.user.ong_id)
+        if request.user.ong_id is None or not mine.exists():
+            raise Http404
+        mine.filter(finished_at__isnull=True).update(finished_at=timezone.now())
+        all_done = not adjudicated.filter(finished_at__isnull=True).exists()
+        if all_done:
+            ok = complete_task(emergency, TASK_FINISH, **bonita_credentials(request))
+            emergency.status = EmergencyStatus.CLOSED
+            emergency.save(update_fields=["status", "updated_at"])
+    if not all_done:
+        messages.success(request, "Actividades finalizadas. Faltan otras ONGs de la emergencia.")
+    else:
+        if not ok:
+            messages.warning(request, "Bonita no confirmo la tarea; revisar Casos Bonita.")
+        messages.success(request, "Todas las ONGs finalizaron: la emergencia se cerro.")
+    return redirect("offers:list")
+
+
+@role_required("representante_ong")
+def notification_list(request):
+    """Adjudication notices for the user's ONG. Opening the page marks them as read."""
+    notifications = list(
+        request.user.ong.notifications.select_related("emergency__locality__province")
+        if request.user.ong_id
+        else []
+    )
+    if request.user.ong_id:
+        request.user.ong.notifications.filter(read_at__isnull=True).update(read_at=timezone.now())
+    return render(request, "offers/notifications.html", {"notifications": notifications})
 
 
 @role_required("representante_ong")
@@ -155,14 +232,7 @@ def offer_edit(request, pk: int):
         form = OfferForm(request.POST, instance=offer, user=request.user)
         if form.is_valid():
             offer = form.save(commit=False)
-            offer.version += 1
-            offer.save()
-            OfferVersion.objects.create(
-                offer=offer,
-                version_number=offer.version,
-                snapshot=offer.snapshot(),
-                changed_by=request.user,
-            )
+            _new_version(offer, request.user)
             messages.success(request, f"Oferta actualizada a v{offer.version}.")
             return redirect(offer.get_absolute_url())
     else:

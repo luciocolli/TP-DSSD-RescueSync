@@ -49,13 +49,9 @@ class BonitaClient:
     def _login(self) -> None:
         url = f"{self.base_url}/loginservice"
         # Bonita usa x-www-form-urlencoded para el login, por eso usamos 'data=' en vez de 'json='
-        payload = {
-            "username": self.username,
-            "password": self.password,
-            "redirect": "false"
-        }
+        payload = {"username": self.username, "password": self.password, "redirect": "false"}
         r = self._client.post(url, data=payload)
-        
+
         if r.status_code >= 400:
             raise BonitaError(f"Bonita login failed: {r.status_code} {r.text}")
         # httpx guarda automáticamente JSESSIONID y X-Bonita-API-Token en self._client.cookies
@@ -78,7 +74,7 @@ class BonitaClient:
     def start_process(self, process_id: str, contract_data: dict) -> str:
         """Start a new case of `process_id`. Returns the caseId."""
         url = f"/API/bpm/process/{process_id}/instantiation"
-        
+
         # Enviamos 'contract_data' directamente como JSON
         r = self._client.post(
             url,
@@ -107,35 +103,34 @@ class BonitaClient:
             params={"s": process_name, "f": "activationState=ENABLED"},
             headers=self._headers(),
         )
-        
+
         if r.status_code != 200:
             raise BonitaError(f"Error buscando proceso {process_name}: {r.status_code}")
-            
+
         procesos = r.json()
         if not procesos:
             raise BonitaError(f"No se encontró un proceso habilitado con el nombre: {process_name}")
-            
+
         # Devolvemos el ID del primer resultado
         return str(procesos[0]["id"])
-
 
     def get_pending_tasks(self, user_id: str = None) -> list[dict]:
         """
         Obtiene la lista de tareas humanas pendientes (estado 'ready').
-        Si se pasa un user_id (el ID numérico del usuario en Bonita), 
+        Si se pasa un user_id (el ID numérico del usuario en Bonita),
         filtra solo las tareas asignadas a ese usuario.
         """
         url = "/API/bpm/humanTask?f=state=ready"
-        
+
         # Si quieres filtrar por un usuario específico de Bonita
         if user_id:
             url += f"&f=assigned_id={user_id}"
-            
+
         r = self._client.get(url, headers=self._headers())
-        
+
         if r.status_code != 200:
             raise BonitaError(f"Error al obtener tareas pendientes: {r.status_code} {r.text}")
-            
+
         return r.json()
 
     def execute_task(self, task_id: str, contract_data: dict = None) -> None:
@@ -145,20 +140,15 @@ class BonitaClient:
         `contract_data`: El diccionario con los datos del contrato de esa tarea específica.
         """
         url = f"/API/bpm/userTask/{task_id}/execution"
-        
+
         # Si la tarea no tiene contrato en Bonita, se envía un JSON vacío
         payload = contract_data or {}
-        
-        r = self._client.post(
-            url,
-            json=payload,
-            headers=self._headers()
-        )
-        
+
+        r = self._client.post(url, json=payload, headers=self._headers())
+
         # Bonita suele devolver 204 (No Content) o 200 cuando la tarea se ejecuta con éxito
         if r.status_code not in (200, 204):
             raise BonitaError(f"Error al completar la tarea {task_id}: {r.status_code} {r.text}")
-
 
     def get_current_user_id(self) -> str:
         """Obtiene el ID interno del usuario actual (ej. walter.bates) desde la sesión."""
@@ -172,7 +162,7 @@ class BonitaClient:
         """Asigna (reclama) una tarea humana a un usuario específico."""
         url = f"/API/bpm/humanTask/{task_id}"
         payload = {"assigned_id": user_id}
-        
+
         # Bonita usa PUT para actualizar la tarea
         r = self._client.put(url, json=payload, headers=self._headers())
         if r.status_code != 200:
@@ -187,22 +177,46 @@ class BonitaClient:
             return r.json()
         return []
 
-    def get_task_for_case_with_retries(self, case_id: str, task_name: str, retries: int = 4, delay: float = 1.0) -> str:
+    def get_task_for_case_with_retries(
+        self, case_id: str, task_name: str, retries: int = 4, delay: float = 1.0
+    ) -> str:
         """
         Busca una tarea pendiente específica para un caso.
         Como Bonita tarda unos milisegundos en generarla, reintenta varias veces.
         """
         import time
+
         url = f"/API/bpm/humanTask?f=caseId={case_id}&f=name={task_name}&f=state=ready"
-        
-        for attempt in range(retries):
+
+        for _attempt in range(retries):
             r = self._client.get(url, headers=self._headers())
             if r.status_code == 200:
                 tasks = r.json()
                 if tasks:
                     return str(tasks[0]["id"])
-            
+
             # Si no la encuentra, espera 'delay' segundos y vuelve a intentar
             time.sleep(delay)
-            
+
         raise BonitaError(f"No se encontro la tarea '{task_name}' para el caso {case_id}")
+
+    def get_case_variable(self, case_id: str, name: str) -> str | None:
+        """Value of a process variable of an open case; None when the case or variable is gone."""
+        r = self._client.get(f"/API/bpm/caseVariable/{case_id}/{name}", headers=self._headers())
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise BonitaError(f"caseVariable {case_id}/{name} failed: {r.status_code} {r.text}")
+        return r.json().get("value")
+
+    def get_archived_flow_nodes(self, count: int = 1000) -> list[dict]:
+        """Archived flow nodes of every case (one row per state change), for stage timings.
+
+        shortcut: a single page of `count` rows, enough for a demo; paginate if cases pile up.
+        """
+        r = self._client.get(
+            "/API/bpm/archivedFlowNode", params={"p": 0, "c": count}, headers=self._headers()
+        )
+        if r.status_code != 200:
+            raise BonitaError(f"archivedFlowNode failed: {r.status_code} {r.text}")
+        return r.json()

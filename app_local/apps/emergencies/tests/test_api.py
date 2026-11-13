@@ -64,31 +64,38 @@ def test_token_authentication_works(operador, emergency):
     assert client.get(LIST_URL).status_code == 200
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: POST /api/emergencies/ does not set municipality/operator "
-    "(both are required columns), so it fails with IntegrityError (500)",
-)
-def test_post_sets_municipality_and_operator(operador, locality):
+def test_api_is_read_only(operador, locality):
+    # Emergencies are created from the web form, which also starts the Bonita case.
     response = _api(operador).post(
         LIST_URL,
-        {
-            "disaster_type": "inundacion",
-            "severity": "high",
-            "locality": locality.pk,
-            "description": "x",
-        },
+        {"disaster_type": "inundacion", "severity": "high", "locality": locality.pk},
         format="json",
     )
-    assert response.status_code == 201
-    assert response.json()["municipality"] == operador.municipality_id
+    assert response.status_code == 405
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: EmergencyViewSet has no role gating: any authenticated user "
-    "(for example an ONG representative) can delete emergencies",
-)
 def test_ong_representative_cannot_delete_emergency(rep_ong, emergency):
     response = _api(rep_ong).delete(f"{LIST_URL}{emergency.pk}/")
     assert response.status_code == 403
+
+
+def test_ong_representative_cannot_list_emergencies(rep_ong, emergency):
+    assert _api(rep_ong).get(LIST_URL).status_code == 403
+
+
+def test_operator_only_sees_own_municipality(operador, make_emergency, other_muni):
+    own = make_emergency()
+    make_emergency(municipality=other_muni)
+    response = _api(operador).get(LIST_URL)
+    payload = response.json()
+    rows = payload["results"] if isinstance(payload, dict) else payload
+    assert [row["id"] for row in rows] == [own.pk]
+    assert _api(operador).get(f"{LIST_URL}{own.pk + 1}/").status_code == 404
+
+
+def test_coordinator_sees_every_municipality(coordinador, make_emergency, other_muni):
+    make_emergency()
+    make_emergency(municipality=other_muni)
+    payload = _api(coordinador).get(LIST_URL).json()
+    rows = payload["results"] if isinstance(payload, dict) else payload
+    assert len(rows) == 2

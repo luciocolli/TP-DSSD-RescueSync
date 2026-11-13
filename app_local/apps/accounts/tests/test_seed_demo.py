@@ -106,3 +106,15 @@ def test_reset_deletes_only_seed_owned_rows(seed, make_user, muni):
     assert after["ongs"] == seeded["ongs"] + 1
     assert after["emergencies"] == seeded["emergencies"]
     assert after["offers"] == seeded["offers"]
+
+
+def test_seed_covers_every_process_stage(seed):
+    from apps.emergencies.models import EmergencyStatus
+    from apps.offers.models import Notification
+
+    seed()
+    statuses = set(Emergency.objects.values_list("status", flat=True))
+    assert statuses == set(EmergencyStatus.values)
+    assert Notification.objects.exists()
+    assert Offer.objects.filter(assignment="support").exists()
+    assert Offer.objects.filter(finished_at__isnull=False).exists()

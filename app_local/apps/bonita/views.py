@@ -3,16 +3,16 @@
 from django.conf import settings
 from django.shortcuts import get_object_or_404, render
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.decorators import role_required
 from apps.emergencies.models import Emergency, EmergencyStatus
-from apps.offers.api import ConsolidatedOfferSerializer
-from apps.offers.models import Offer, OfferStatus
+from apps.offers.models import Assignment, OfferStatus
 
 from .models import ProcessInstance
+from .services import apply_validation_result, consolidated_payload
 
 
 class OffersByEmergencyView(APIView):
@@ -79,33 +79,80 @@ class OffersByEmergencyView(APIView):
             emergency.status = EmergencyStatus.AWAITING_VALIDATION
             emergency.save(update_fields=["status"])
 
-        # The national API requires quantities >= 1, so empty offers and empty lots are left out.
-        offers = (
-            Offer.objects.filter(
-                lot__emergency=emergency,
-                lot__quantity_required__gte=1,
-                quantity_committed__gte=1,
+        return Response(consolidated_payload(emergency, offer_status))
+
+
+class ValidationProfileSerializer(serializers.Serializer):
+    offer_id = serializers.IntegerField(min_value=1)
+    assignment = serializers.ChoiceField(choices=Assignment.values)
+    quantity_enabled = serializers.IntegerField(min_value=0)
+    reasons = serializers.ListField(child=serializers.CharField(), default=list)
+
+
+class ValidationResultSerializer(serializers.Serializer):
+    """Response of the national `POST /api/validations/`, forwarded as is by Bonita."""
+
+    all_lots_covered = serializers.BooleanField()
+    offers = ValidationProfileSerializer(many=True)
+
+
+# Statuses where Bonita may (re)send the validation result.
+VALIDATION_STATUSES = (
+    EmergencyStatus.AWAITING_VALIDATION,
+    EmergencyStatus.AWAITING_DECISION,
+    EmergencyStatus.AWAITING_ADJUDICATION,
+)
+
+
+class ValidationResultView(APIView):
+    """POST /api/emergencies/<id>/validation/
+
+    Bonita calls it after "Validacion Externa" with the national validation response. The
+    offers get their assignment and the emergency moves to the coordinator decision (lots
+    not covered) or to the operator adjudication (all lots covered), like the Bonita gateway.
+    Auth: shared token via X-Internal-Token header.
+    """
+
+    authentication_classes = []
+    permission_classes = []
+
+    @extend_schema(
+        tags=["bonita"],
+        summary="Resultado de la validacion nacional de una emergencia",
+        description=(
+            "Bonita reenvia aca la respuesta de `POST /api/validations/` del Sistema Nacional. "
+            "Las ofertas habilitadas (primary o support) pasan a validadas y las no habilitadas "
+            "a rechazadas. La emergencia pasa a esperar la decision del coordinador o la "
+            "adjudicacion segun `all_lots_covered`. Idempotente."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="X-Internal-Token",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.HEADER,
+                required=True,
+                description="Token compartido con Bonita (settings.BONITA_API_TOKEN).",
+            ),
+        ],
+        request=ValidationResultSerializer,
+        responses={200: dict, 400: dict, 403: dict, 404: dict, 409: dict},
+    )
+    def post(self, request, emergency_id: int):
+        token = request.headers.get("X-Internal-Token", "")
+        if token != settings.BONITA_API_TOKEN:
+            return Response({"detail": "Invalid token"}, status=status.HTTP_403_FORBIDDEN)
+
+        emergency = get_object_or_404(Emergency, pk=emergency_id)
+        if emergency.status not in VALIDATION_STATUSES:
+            return Response(
+                {"detail": f"Emergency is {emergency.status}, not awaiting validation"},
+                status=status.HTTP_409_CONFLICT,
             )
-            .select_related("lot", "ong")
-            .order_by("pk")
-        )
-        if offer_status is not None:
-            offers = offers.filter(status=offer_status)
-        else:
-            offers = offers.exclude(status__in=[OfferStatus.DRAFT, OfferStatus.WITHDRAWN])
+        serializer = ValidationResultSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = apply_validation_result(emergency, serializer.validated_data)
         return Response(
-            {
-                "emergency_id": emergency.id,
-                "status": emergency.status,
-                "severity": emergency.severity,
-                "total_lots": emergency.lots.count(),
-                "lots": list(
-                    emergency.lots.filter(quantity_required__gte=1).values(
-                        "id", "resource_type", "quantity_required"
-                    )
-                ),
-                "offers": ConsolidatedOfferSerializer(offers, many=True).data,
-            }
+            {"emergency_id": emergency.id, "status": emergency.status, "updated_offers": updated}
         )
 
 

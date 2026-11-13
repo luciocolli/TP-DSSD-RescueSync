@@ -2,4 +2,4 @@
 Badge de estado con color segun el slug.
 Uso: {% include "_status_badge.html" with status=obj.status label=obj.get_status_display %}
 {% endcomment %}
-<span class="badge {% if status in 'adjudicated validated completed closed' %}badge-green{% elif status in 'rejected withdrawn error cancelled' %}badge-red{% elif status in 'awaiting_validation awaiting_decision' %}badge-amber{% elif status in 'lots_published submitted executing started' %}badge-blue{% else %}badge-gray{% endif %}">{{ label|default:status }}</span>
+<span class="badge {% if status in 'adjudicated validated completed closed' %}badge-green{% elif status in 'rejected withdrawn error cancelled' %}badge-red{% elif status in 'awaiting_validation awaiting_decision awaiting_adjudication' %}badge-amber{% elif status in 'lots_published submitted executing started' %}badge-blue{% else %}badge-gray{% endif %}">{{ label|default:status }}</span>

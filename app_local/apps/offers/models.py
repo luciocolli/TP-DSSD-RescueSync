@@ -20,6 +20,14 @@ class OfferStatus(models.TextChoices):
     WITHDRAWN = "withdrawn", "Retirada"
 
 
+class Assignment(models.TextChoices):
+    """Role the national validation gives an offer (no binary rejection)."""
+
+    PRIMARY = "primary", "Principal"
+    SUPPORT = "support", "Apoyo"
+    NOT_ENABLED = "not_enabled", "No habilitada"
+
+
 class Offer(models.Model):
     lot = models.ForeignKey("emergencies.Lot", on_delete=models.CASCADE, related_name="offers")
     ong = models.ForeignKey(
@@ -42,6 +50,15 @@ class Offer(models.Model):
         related_name="offers_submitted",
     )
     submitted_at = models.DateTimeField(null=True, blank=True)
+    # Filled by the national validation that Bonita reports (POST /api/emergencies/<id>/validation/).
+    assignment = models.CharField(
+        "Asignacion nacional", max_length=16, choices=Assignment.choices, blank=True
+    )
+    quantity_enabled = models.PositiveIntegerField("Cantidad habilitada", null=True, blank=True)
+    validation_reasons = models.JSONField("Motivos de la validacion", default=list, blank=True)
+    finished_at = models.DateTimeField(
+        "Actividades finalizadas", null=True, blank=True, help_text="Lo marca la ONG al terminar."
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -86,3 +103,26 @@ class OfferVersion(models.Model):
 
     def __str__(self) -> str:
         return f"Offer #{self.offer_id} v{self.version_number}"
+
+
+class Notification(models.Model):
+    """In-app notice to an ONG, e.g. whether its offers were selected at adjudication."""
+
+    ong = models.ForeignKey(
+        "organizations.ONG", on_delete=models.CASCADE, related_name="notifications"
+    )
+    emergency = models.ForeignKey(
+        "emergencies.Emergency", on_delete=models.CASCADE, related_name="notifications"
+    )
+    message = models.CharField(max_length=255)
+    selected = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Notificacion"
+        verbose_name_plural = "Notificaciones"
+
+    def __str__(self) -> str:
+        return f"{self.ong} - {self.message}"

@@ -61,4 +61,8 @@ class IsInRole:
                 u = request.user
                 return bool(u and u.is_authenticated and u.role in role.roles)
 
+            def has_object_permission(inner, request, view, obj) -> bool:
+                # Object scoping is done by each view's get_queryset.
+                return True
+
         return _Perm()

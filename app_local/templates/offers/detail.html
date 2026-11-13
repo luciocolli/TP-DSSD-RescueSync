@@ -16,16 +16,41 @@
     {% include "_status_badge.html" with status=offer.status label=offer.get_status_display %}
     {% if editable and is_representante_ong %}
       <a href="{% url 'offers:edit' offer.pk %}" class="btn btn-primary btn-sm">Editar</a>
+      <form method="post" action="{% url 'offers:withdraw' offer.pk %}" onsubmit="return confirm('Retirar la oferta? No se podra volver a cargar.')">
+        {% csrf_token %}
+        <button class="btn btn-secondary btn-sm">Retirar</button>
+      </form>
+    {% endif %}
+    {% if can_finish and is_representante_ong %}
+      <form method="post" action="{% url 'offers:finish' offer.lot.emergency_id %}">
+        {% csrf_token %}
+        <button class="btn btn-primary btn-sm">Marcar actividades finalizadas</button>
+      </form>
     {% endif %}
   </div>
 </div>
 
-<div class="card card-body mb-6 text-sm text-slate-700">
+<div class="card card-body mb-6 text-sm text-slate-700 space-y-1">
   <div><span class="text-slate-500">ONG:</span> <span class="font-medium">{{ offer.ong.name }}</span></div>
   <div>
     <span class="text-slate-500">Otras ONGs en la emergencia:</span>
     {% for p in other_ongs %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% empty %}ninguna{% endfor %}
   </div>
+  {% if offer.assignment %}
+    <div>
+      <span class="text-slate-500">Validacion nacional:</span>
+      <span class="font-medium">{{ offer.get_assignment_display }}</span>
+      ({{ offer.quantity_enabled|default_if_none:0 }} de {{ offer.quantity_committed }} habilitadas)
+    </div>
+    {% if offer.validation_reasons %}
+      <ul class="list-disc pl-5 text-slate-500">
+        {% for reason in offer.validation_reasons %}<li>{{ reason }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  {% endif %}
+  {% if offer.finished_at %}
+    <div><span class="text-slate-500">Actividades finalizadas:</span> {{ offer.finished_at|date:"d/m/Y H:i" }}</div>
+  {% endif %}
 </div>
 
 {% if offer.notes %}

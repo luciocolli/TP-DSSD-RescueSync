@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Offer, OfferVersion
+from .models import Notification, Offer, OfferVersion
 
 
 class OfferVersionInline(admin.TabularInline):
@@ -11,7 +11,13 @@ class OfferVersionInline(admin.TabularInline):
 
 @admin.register(Offer)
 class OfferAdmin(admin.ModelAdmin):
-    list_display = ("id", "lot", "ong", "quantity_committed", "status", "version")
-    list_filter = ("status",)
+    list_display = ("id", "lot", "ong", "quantity_committed", "status", "assignment", "version")
+    list_filter = ("status", "assignment")
     search_fields = ("ong__name", "lot__emergency__description")
     inlines = [OfferVersionInline]
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("ong", "emergency", "selected", "created_at", "read_at")
+    list_filter = ("selected",)

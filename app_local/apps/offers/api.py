@@ -1,6 +1,9 @@
 """DRF serializers + viewset for offers. Plus the consolidated payload that Bonita consumes."""
 
-from rest_framework import permissions, serializers, viewsets
+from rest_framework import serializers, viewsets
+
+from apps.accounts.decorators import IsInRole
+from apps.accounts.rbac import ALL_ROLES, ROLE_ONG, ROLE_OPERADOR
 
 from .models import Offer
 
@@ -32,10 +35,26 @@ class OfferSerializer(serializers.ModelSerializer):
         )
 
 
-class OfferViewSet(viewsets.ModelViewSet):
+class OfferViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only: offers are created and versioned from the web form inside the offer window.
+
+    ONG representatives see their ONG's offers, operators the offers on their municipality's
+    emergencies, coordinators and auditors all of them.
+    """
+
     queryset = Offer.objects.select_related("lot", "ong", "submitted_by")
     serializer_class = OfferSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsInRole(*ALL_ROLES)]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_superuser:
+            return self.queryset
+        if user.role == ROLE_ONG:
+            return self.queryset.filter(ong=user.ong_id) if user.ong_id else self.queryset.none()
+        if user.role == ROLE_OPERADOR:
+            return self.queryset.filter(lot__emergency__municipality=user.municipality_id)
+        return self.queryset
 
 
 # Payload that Bonita consumes when its timer expires.

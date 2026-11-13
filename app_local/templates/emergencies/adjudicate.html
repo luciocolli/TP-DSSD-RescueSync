@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Adjudicar ofertas{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto">
+  <div class="page-header">
+    <div class="min-w-0">
+      <h1 class="page-title">Adjudicar ofertas</h1>
+      <p class="text-sm text-slate-500 break-words">
+        <a href="{{ emergency.get_absolute_url }}" class="underline hover:text-slate-700">{{ emergency.zone }}</a>
+        - {{ emergency.get_severity_display }}
+      </p>
+    </div>
+    {% include "_status_badge.html" with status=emergency.status label=emergency.get_status_display %}
+  </div>
+
+  <p class="mb-4 text-sm text-slate-600">
+    Solo se muestran las ofertas validadas por el Sistema Nacional. Las que no selecciones quedan rechazadas y su ONG recibe la notificacion.
+  </p>
+
+  <form method="post" class="space-y-6">
+    {% csrf_token %}
+    <div class="card overflow-hidden">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th></th><th>Recurso</th><th>ONG</th><th>Ofrecido</th><th>Habilitado</th><th>Rol</th></tr>
+          </thead>
+          <tbody>
+            {% for o in offers %}
+              <tr>
+                <td><input type="checkbox" name="offers" value="{{ o.pk }}" class="form-checkbox" id="offer-{{ o.pk }}" checked></td>
+                <td class="text-slate-900"><label for="offer-{{ o.pk }}">{{ o.lot.get_resource_type_display }} (req. {{ o.lot.quantity_required }})</label></td>
+                <td>{{ o.ong.name }}</td>
+                <td>{{ o.quantity_committed }}</td>
+                <td>{{ o.quantity_enabled|default_if_none:"-" }}</td>
+                <td>
+                  <span class="badge {% if o.assignment == 'primary' %}badge-green{% else %}badge-amber{% endif %}">{{ o.get_assignment_display|default:"-" }}</span>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="empty-state">No hay ofertas validadas.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if offers %}
+      <div class="form-actions">
+        <a href="{{ emergency.get_absolute_url }}" class="btn btn-secondary">Cancelar</a>
+        <button class="btn btn-primary">Adjudicar seleccionadas</button>
+      </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

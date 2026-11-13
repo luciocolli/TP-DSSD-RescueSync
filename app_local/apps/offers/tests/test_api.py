@@ -67,11 +67,6 @@ def test_list_and_retrieve_for_authenticated_user(rep_ong, offer):
     assert detail.json()["id"] == offer.pk
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: OfferViewSet lets any user create an offer for an ONG that is not theirs "
-    "(and submitted_by is never set, so POST fails with 500)",
-)
 def test_post_for_foreign_ong_is_rejected_with_4xx(rep_ong, other_ong, lot):
     response = _api(rep_ong).post(
         OFFERS_URL,
@@ -81,16 +76,25 @@ def test_post_for_foreign_ong_is_rejected_with_4xx(rep_ong, other_ong, lot):
     assert 400 <= response.status_code < 500
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: OfferViewSet.create never sets submitted_by (read-only field), "
-    "so a valid POST fails with IntegrityError (500)",
-)
-def test_post_for_own_ong_creates_offer_owned_by_user(rep_ong, ong, lot):
+def test_api_is_read_only(rep_ong, ong, lot):
+    # Offers are created and versioned from the web form inside the offer window.
     response = _api(rep_ong).post(
-        OFFERS_URL,
-        {"lot": lot.pk, "ong": ong.pk, "quantity_committed": 5},
-        format="json",
+        OFFERS_URL, {"lot": lot.pk, "ong": ong.pk, "quantity_committed": 5}, format="json"
     )
-    assert response.status_code == 201
-    assert response.json()["submitted_by"] == rep_ong.pk
+    assert response.status_code == 405
+
+
+def test_ong_representative_only_sees_own_offers(rep_ong, offer, other_ong, make_user):
+    from apps.offers.models import Offer
+
+    other_rep = make_user("representante_ong", ong=other_ong)
+    Offer.objects.create(lot=offer.lot, ong=other_ong, quantity_committed=3, submitted_by=other_rep)
+    rows = _api(rep_ong).get(OFFERS_URL).json()
+    rows = rows["results"] if isinstance(rows, dict) else rows
+    assert [row["id"] for row in rows] == [offer.pk]
+
+
+def test_operator_sees_offers_of_own_municipality_only(operador, offer, make_user, other_muni):
+    other_operator = make_user("operador_municipal", municipality=other_muni)
+    assert len(_api(operador).get(OFFERS_URL).json()) == 1
+    assert _api(other_operator).get(OFFERS_URL).json() == []

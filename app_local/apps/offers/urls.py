@@ -11,4 +11,7 @@ urlpatterns = [
     path("lots/", views.lot_options, name="lot_options"),
     path("<int:pk>/", views.offer_detail, name="detail"),
     path("<int:pk>/edit/", views.offer_edit, name="edit"),
+    path("<int:pk>/withdraw/", views.offer_withdraw, name="withdraw"),
+    path("emergency/<int:emergency_id>/finish/", views.finish_activities, name="finish"),
+    path("notifications/", views.notification_list, name="notifications"),
 ]

@@ -6,8 +6,11 @@ import logging
 import time
 
 import httpx
+from django.db import transaction
 
-from apps.emergencies.models import Emergency
+from apps.emergencies.models import Emergency, EmergencyStatus
+from apps.offers.api import ConsolidatedOfferSerializer
+from apps.offers.models import Assignment, Offer, OfferStatus
 
 from .client import BonitaClient, BonitaError
 from .models import ProcessInstance
@@ -15,7 +18,9 @@ from .models import ProcessInstance
 logger = logging.getLogger(__name__)
 
 
-def start_emergency_process(emergency: Emergency, username: str = None, password: str = None) -> ProcessInstance:
+def start_emergency_process(
+    emergency: Emergency, username: str = None, password: str = None
+) -> ProcessInstance:
     from django.conf import settings
 
     instance, _ = ProcessInstance.objects.get_or_create(emergency=emergency)
@@ -48,7 +53,9 @@ def start_emergency_process(emergency: Emergency, username: str = None, password
     return instance
 
 
-def advance_registration_task(emergency: Emergency, username: str = None, password: str = None) -> None:
+def advance_registration_task(
+    emergency: Emergency, username: str = None, password: str = None
+) -> None:
     try:
         instance = emergency.bonita_instance
         if not instance.bonita_case_id:
@@ -58,23 +65,33 @@ def advance_registration_task(emergency: Emergency, username: str = None, passwo
         with BonitaClient(username=username, password=password) as client:
             try:
                 task_id = client.get_task_for_case_with_retries(
-                    case_id=str(instance.bonita_case_id), 
-                    task_name="Registrar Emergencia"
+                    case_id=str(instance.bonita_case_id), task_name="Registrar Emergencia"
                 )
-                
+
                 current_user_id = client.get_current_user_id()
                 client.assign_task(task_id, current_user_id)
                 client.execute_task(task_id=task_id)
-                logger.info("Tarea de registro auto-completada en Bonita para emergency %s", emergency.pk)
-                
+                logger.info(
+                    "Tarea de registro auto-completada en Bonita para emergency %s", emergency.pk
+                )
+
             except BonitaError:
-                logger.warning("No se encontro la tarea 'Registrar Emergencia' para el caso %s", instance.bonita_case_id)
+                logger.warning(
+                    "No se encontro la tarea 'Registrar Emergencia' para el caso %s",
+                    instance.bonita_case_id,
+                )
 
     except (BonitaError, httpx.RequestError) as exc:
-        logger.warning("Error al autocompletar tarea de registro en Bonita para emergency %s: %s", emergency.pk, exc)
+        logger.warning(
+            "Error al autocompletar tarea de registro en Bonita para emergency %s: %s",
+            emergency.pk,
+            exc,
+        )
 
 
-def advance_lot_publication(emergency: Emergency, username: str = None, password: str = None) -> None:
+def advance_lot_publication(
+    emergency: Emergency, username: str = None, password: str = None
+) -> None:
     try:
         instance = emergency.bonita_instance
         if not instance.bonita_case_id:
@@ -85,19 +102,176 @@ def advance_lot_publication(emergency: Emergency, username: str = None, password
             tasks = client.get_pending_tasks()
             target_task = None
             for task in tasks:
-                if str(task.get("caseId")) == str(instance.bonita_case_id) and task.get("name") == "Revisar informacion y desglosar en Lotes de Necesidades":
+                if (
+                    str(task.get("caseId")) == str(instance.bonita_case_id)
+                    and task.get("name")
+                    == "Revisar informacion y desglosar en Lotes de Necesidades"
+                ):
                     target_task = task
                     break
 
             if target_task:
                 task_id = target_task["id"]
                 current_user_id = client.get_current_user_id()
-                
+
                 client.assign_task(task_id, current_user_id)
                 client.execute_task(task_id=task_id)
                 logger.info("Tarea de lotes completada en Bonita para emergency %s", emergency.pk)
             else:
-                logger.warning("No se encontro la tarea 'Revisar informacion...' para el caso %s", instance.bonita_case_id)
+                logger.warning(
+                    "No se encontro la tarea 'Revisar informacion...' para el caso %s",
+                    instance.bonita_case_id,
+                )
 
     except (BonitaError, httpx.RequestError) as exc:
-        logger.warning("Error al avanzar tarea de lotes en Bonita para emergency %s: %s", emergency.pk, exc)
+        logger.warning(
+            "Error al avanzar tarea de lotes en Bonita para emergency %s: %s", emergency.pk, exc
+        )
+
+
+# Bonita human task names. They must match app/diagrams/RescueSync_BPM-1.0.proc exactly.
+TASK_LOTS = "Revisar informacion y desglosar en Lotes de Necesidades"
+TASK_DECIDE = "Decidir Curso de Accion"
+TASK_ADJUDICATE = "Seleccionar y Adjudicar Ofertas"
+TASK_MONITOR = "Monitorear tareas"
+TASK_FINISH = "Recibe notificacion y marca actividades finalizadas"
+
+
+def bonita_credentials(request) -> dict:
+    """Bonita credentials the login stored in the session (empty: settings defaults)."""
+    return {
+        "username": request.session.get("bonita_username"),
+        "password": request.session.get("bonita_password"),
+    }
+
+
+def complete_task(
+    emergency: Emergency,
+    task_name: str,
+    contract: dict | None = None,
+    username: str | None = None,
+    password: str | None = None,
+) -> bool:
+    """Claim and execute `task_name` on the emergency's case as the given Bonita user.
+
+    Best-effort like the rest of the integration: a failure is logged and stored on the
+    ProcessInstance, and the caller keeps going. Returns True when Bonita accepted the task.
+    """
+    instance = (
+        ProcessInstance.objects.filter(emergency=emergency).exclude(bonita_case_id="").first()
+    )
+    if instance is None:
+        return False
+    try:
+        with BonitaClient(username=username, password=password) as client:
+            task_id = client.get_task_for_case_with_retries(instance.bonita_case_id, task_name)
+            client.assign_task(task_id, client.get_current_user_id())
+            client.execute_task(task_id, contract)
+    except (BonitaError, httpx.HTTPError) as exc:
+        logger.warning("Bonita task %r failed for emergency %s: %s", task_name, emergency.pk, exc)
+        instance.status = "error"
+        instance.last_error = f"{task_name}: {exc}"
+        instance.save(update_fields=["status", "last_error", "updated_at"])
+        return False
+    instance.status = "started"
+    instance.last_error = ""
+    instance.save(update_fields=["status", "last_error", "updated_at"])
+    return True
+
+
+def read_case_variable(emergency: Emergency, name: str) -> str | None:
+    """Best-effort read of a process variable of the emergency's open case (service account)."""
+    instance = (
+        ProcessInstance.objects.filter(emergency=emergency).exclude(bonita_case_id="").first()
+    )
+    if instance is None:
+        return None
+    try:
+        with BonitaClient() as client:
+            return client.get_case_variable(instance.bonita_case_id, name)
+    except (BonitaError, httpx.HTTPError) as exc:
+        logger.warning(
+            "Bonita variable %r unavailable for emergency %s: %s", name, emergency.pk, exc
+        )
+        return None
+
+
+def fetch_archived_flow_nodes() -> list[dict] | None:
+    """Archived flow nodes of all cases (service account), or None when Bonita is unavailable."""
+    try:
+        with BonitaClient() as client:
+            return client.get_archived_flow_nodes()
+    except (BonitaError, httpx.HTTPError) as exc:
+        logger.warning("Bonita archived flow nodes unavailable: %s", exc)
+        return None
+
+
+def consolidated_payload(emergency: Emergency, offer_status: str | None = None) -> dict:
+    """Offers of an emergency in the shape the national API validates and commits.
+
+    By default leaves out drafts and withdrawn offers. The national API requires quantities
+    >= 1, so empty offers and empty lots are left out too.
+    """
+    offers = (
+        Offer.objects.filter(
+            lot__emergency=emergency,
+            lot__quantity_required__gte=1,
+            quantity_committed__gte=1,
+        )
+        .select_related("lot", "ong")
+        .order_by("pk")
+    )
+    if offer_status is not None:
+        offers = offers.filter(status=offer_status)
+    else:
+        offers = offers.exclude(status__in=[OfferStatus.DRAFT, OfferStatus.WITHDRAWN])
+    return {
+        "emergency_id": emergency.id,
+        "status": emergency.status,
+        "severity": emergency.severity,
+        "total_lots": emergency.lots.count(),
+        "lots": list(
+            emergency.lots.filter(quantity_required__gte=1).values(
+                "id", "resource_type", "quantity_required"
+            )
+        ),
+        "offers": ConsolidatedOfferSerializer(offers, many=True).data,
+    }
+
+
+@transaction.atomic
+def apply_validation_result(emergency: Emergency, result: dict) -> int:
+    """Store the national validation on the offers and route the emergency like Bonita does.
+
+    Enabled offers (primary or support) become validated, not enabled ones rejected. The
+    emergency waits for the operator when every lot is covered, else for the coordinator.
+    Idempotent: Bonita may retry. Returns the number of offers updated.
+    """
+    profiles = {p["offer_id"]: p for p in result["offers"]}
+    offers = list(
+        Offer.objects.select_for_update().filter(
+            lot__emergency=emergency,
+            pk__in=profiles,
+            status__in=[OfferStatus.SUBMITTED, OfferStatus.VALIDATED, OfferStatus.REJECTED],
+        )
+    )
+    for offer in offers:
+        profile = profiles[offer.pk]
+        offer.assignment = profile["assignment"]
+        offer.quantity_enabled = profile["quantity_enabled"]
+        offer.validation_reasons = profile["reasons"]
+        offer.status = (
+            OfferStatus.REJECTED
+            if profile["assignment"] == Assignment.NOT_ENABLED
+            else OfferStatus.VALIDATED
+        )
+    Offer.objects.bulk_update(
+        offers, ["assignment", "quantity_enabled", "validation_reasons", "status"]
+    )
+    emergency.status = (
+        EmergencyStatus.AWAITING_ADJUDICATION
+        if result["all_lots_covered"]
+        else EmergencyStatus.AWAITING_DECISION
+    )
+    emergency.save(update_fields=["status", "updated_at"])
+    return len(offers)

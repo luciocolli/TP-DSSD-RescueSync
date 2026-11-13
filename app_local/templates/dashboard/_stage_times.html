@@ -1,0 +1,34 @@
+<h3 class="card-title">8.2 Tiempo promedio por etapa (Bonita)</h3>
+{% if stage_times and stage_times.stages %}
+  <p class="text-sm text-slate-500 mb-3">
+    {{ stage_times.cases }} casos.
+    {% if stage_times.avg_hours_to_adjudication is not None %}
+      Registro a adjudicacion: <span class="font-medium text-slate-900">{{ stage_times.avg_hours_to_adjudication }} h</span> en promedio.
+    {% endif %}
+  </p>
+  <div class="h-64"><canvas id="chart-stages" aria-label="Horas promedio por etapa"></canvas></div>
+  {{ stage_times.stages|json_script:"stage-data" }}
+  <script>
+    (() => {
+      const rows = JSON.parse(document.getElementById("stage-data").textContent);
+      const el = document.getElementById("chart-stages");
+      if (!window.Chart || !el) return;
+      new Chart(el, {
+        type: "bar",
+        data: {
+          labels: rows.map((r) => r.stage),
+          datasets: [{ label: "Horas promedio", data: rows.map((r) => r.avg_hours), backgroundColor: "#2563eb" }],
+        },
+        options: {
+          indexAxis: "y",
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (c) => rows[c.dataIndex].cases + " casos" } } },
+        },
+      });
+    })();
+  </script>
+{% elif stage_times %}
+  <p class="empty-state">Bonita todavia no archivo etapas de los casos.</p>
+{% else %}
+  <p class="empty-state">Bonita no esta disponible o no hay casos iniciados.</p>
+{% endif %}

@@ -3,14 +3,25 @@
 import json
 
 from django.contrib import messages
+from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts.decorators import role_required
 from apps.bonita.services import (
+    TASK_ADJUDICATE,
+    TASK_DECIDE,
+    TASK_LOTS,
+    TASK_MONITOR,
     advance_lot_publication,
+    bonita_credentials,
+    complete_task,
+    consolidated_payload,
+    read_case_variable,
     start_emergency_process,
 )
+from apps.offers.models import Notification, Offer, OfferStatus
 
 from .forms import EmergencyForm, LotForm
 from .models import Emergency, EmergencyStatus
@@ -114,3 +125,170 @@ def lot_create(request, emergency_id: int):
         "emergencies/lot_form.html",
         {"form": form, "emergency": emergency},
     )
+
+
+# Values of the Bonita contract input `inputDecision` of "Decidir Curso de Accion".
+# Only "coberturaParcial" leaves the default flow; the others go back to the lot breakdown.
+DECISIONS = {
+    "reabrir": "Reabrir la convocatoria con los mismos lotes",
+    "reformular": "Reformular los lotes y volver a publicar",
+    "coberturaParcial": "Continuar con cobertura parcial",
+}
+
+
+def _bonita_warning(request, ok: bool) -> None:
+    if not ok:
+        messages.warning(request, "Bonita no confirmo la tarea; revisar Casos Bonita.")
+
+
+@role_required("centro_coordinador")
+@require_http_methods(["GET", "POST"])
+def emergency_decide(request, pk: int):
+    """CU07: the lots are not covered, the coordinator picks a course of action."""
+    emergency = get_object_or_404(Emergency, pk=pk)
+    if emergency.status != EmergencyStatus.AWAITING_DECISION:
+        messages.error(request, "La emergencia no espera una decision del coordinador.")
+        return redirect(emergency.get_absolute_url())
+
+    if request.method == "POST":
+        decision = request.POST.get("decision", "")
+        if decision not in DECISIONS:
+            messages.error(request, "Elegi un curso de accion.")
+        else:
+            creds = bonita_credentials(request)
+            ok = complete_task(emergency, TASK_DECIDE, {"inputDecision": decision}, **creds)
+            if decision == "coberturaParcial":
+                emergency.status = EmergencyStatus.AWAITING_ADJUDICATION
+            else:
+                # A new offer window: the offers are editable again and get validated anew.
+                Offer.objects.filter(
+                    lot__emergency=emergency,
+                    status__in=[OfferStatus.VALIDATED, OfferStatus.REJECTED],
+                ).update(
+                    status=OfferStatus.SUBMITTED,
+                    assignment="",
+                    quantity_enabled=None,
+                    validation_reasons=[],
+                )
+                emergency.status = (
+                    EmergencyStatus.LOTS_PUBLISHED
+                    if decision == "reabrir"
+                    else EmergencyStatus.REGISTERED
+                )
+            emergency.save(update_fields=["status", "updated_at"])
+            if decision == "reabrir" and ok:
+                # Bonita is back at the lot breakdown task: publish the same lots again.
+                ok = complete_task(emergency, TASK_LOTS, **creds)
+            _bonita_warning(request, ok)
+            messages.success(request, f"Decision registrada: {DECISIONS[decision]}.")
+            if decision == "reformular":
+                return redirect("emergencies:lot_create", emergency_id=emergency.pk)
+            return redirect(emergency.get_absolute_url())
+
+    lots = emergency.lots.prefetch_related("offers__ong")
+    return render(
+        request,
+        "emergencies/decide.html",
+        {"emergency": emergency, "lots": lots, "decisions": DECISIONS},
+    )
+
+
+@role_required("operador_municipal")
+@require_http_methods(["GET", "POST"])
+def emergency_adjudicate(request, pk: int):
+    """CU08: the operator picks among the validated offers; the ONGs get notified."""
+    emergency = get_object_or_404(Emergency, pk=pk)
+    if request.user.is_operador and emergency.municipality_id != request.user.municipality_id:
+        raise Http404
+    if emergency.status != EmergencyStatus.AWAITING_ADJUDICATION:
+        messages.error(request, "La emergencia no esta esperando la adjudicacion.")
+        return redirect(emergency.get_absolute_url())
+
+    offers = list(
+        Offer.objects.filter(lot__emergency=emergency, status=OfferStatus.VALIDATED)
+        .select_related("lot", "ong")
+        .order_by("lot__resource_type", "assignment", "pk")
+    )
+    if request.method == "POST":
+        chosen_ids = {int(v) for v in request.POST.getlist("offers") if v.isdigit()}
+        if not any(o.pk in chosen_ids for o in offers):
+            messages.error(request, "Selecciona al menos una oferta validada.")
+        else:
+            with transaction.atomic():
+                for offer in offers:
+                    selected = offer.pk in chosen_ids
+                    offer.status = OfferStatus.ADJUDICATED if selected else OfferStatus.REJECTED
+                    offer.save(update_fields=["status", "updated_at"])
+                    verb = "fue seleccionada" if selected else "no fue seleccionada"
+                    Notification.objects.create(
+                        ong=offer.ong,
+                        emergency=emergency,
+                        selected=selected,
+                        message=(
+                            f"Tu oferta #{offer.pk} ({offer.lot.get_resource_type_display()} "
+                            f"x{offer.quantity_committed}) para {emergency.zone} {verb}."
+                        ),
+                    )
+                emergency.status = EmergencyStatus.ADJUDICATED
+                emergency.save(update_fields=["status", "updated_at"])
+            # Bonita commits exactly these offers in the national system.
+            payload = consolidated_payload(emergency, OfferStatus.ADJUDICATED)
+            ok = complete_task(
+                emergency,
+                TASK_ADJUDICATE,
+                {"ofertasAdjudicadasInput": json.dumps(payload)},
+                **bonita_credentials(request),
+            )
+            _bonita_warning(request, ok)
+            messages.success(request, "Ofertas adjudicadas. Se notifico a las ONGs.")
+            return redirect(emergency.get_absolute_url())
+
+    return render(
+        request, "emergencies/adjudicate.html", {"emergency": emergency, "offers": offers}
+    )
+
+
+@role_required("centro_coordinador")
+@require_POST
+def emergency_start_execution(request, pk: int):
+    """CU10: the coordinator confirms the deployment ("Monitorear tareas")."""
+    emergency = get_object_or_404(Emergency, pk=pk)
+    if emergency.status != EmergencyStatus.ADJUDICATED:
+        messages.error(request, "Solo se puede iniciar la ejecucion de una emergencia adjudicada.")
+        return redirect(emergency.get_absolute_url())
+    ok = complete_task(emergency, TASK_MONITOR, **bonita_credentials(request))
+    emergency.status = EmergencyStatus.EXECUTING
+    emergency.save(update_fields=["status", "updated_at"])
+    _bonita_warning(request, ok)
+    messages.success(request, "Ejecucion iniciada. Las ONGs ya pueden marcar sus actividades.")
+    return redirect("emergencies:monitor")
+
+
+@role_required("centro_coordinador", "auditor")
+def emergency_monitor(request):
+    """CU10: deployment progress of the adjudicated and executing emergencies."""
+    emergencies = Emergency.objects.filter(
+        status__in=[EmergencyStatus.ADJUDICATED, EmergencyStatus.EXECUTING]
+    ).select_related("municipality", "locality__province")
+    rows = []
+    for emergency in emergencies:
+        offers = (
+            Offer.objects.filter(lot__emergency=emergency, status=OfferStatus.ADJUDICATED)
+            .select_related("lot", "ong")
+            .order_by("ong__name", "pk")
+        )
+        ongs: dict[int, dict] = {}
+        for offer in offers:
+            row = ongs.setdefault(offer.ong_id, {"ong": offer.ong, "offers": [], "finished": True})
+            row["offers"].append(offer)
+            row["finished"] = row["finished"] and offer.finished_at is not None
+        rows.append(
+            {
+                "emergency": emergency,
+                "ongs": list(ongs.values()),
+                "finished_count": sum(r["finished"] for r in ongs.values()),
+                # Process variable set by the "Registrar Compromiso Nacional" connector.
+                "commit_code": read_case_variable(emergency, "codigo_compromiso"),
+            }
+        )
+    return render(request, "emergencies/monitor.html", {"rows": rows})

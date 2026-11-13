@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Notificaciones{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Notificaciones de adjudicacion</h1>
+</div>
+
+<div class="card divide-y divide-slate-100 overflow-hidden">
+  {% for n in notifications %}
+    <a href="{% url 'offers:list' %}" class="list-row">
+      <div class="min-w-0">
+        <div class="text-sm text-slate-900 break-words">
+          {% if not n.read_at %}<span class="badge badge-blue mr-1">Nueva</span>{% endif %}
+          {{ n.message }}
+        </div>
+        <div class="text-xs text-slate-500">{{ n.created_at|date:"d/m/Y H:i" }}</div>
+      </div>
+      <div class="shrink-0">
+        {% if n.selected %}<span class="badge badge-green">Seleccionada</span>
+        {% else %}<span class="badge badge-gray">No seleccionada</span>{% endif %}
+      </div>
+    </a>
+  {% empty %}
+    <p class="empty-state">Sin notificaciones.</p>
+  {% endfor %}
+</div>
+{% endblock %}
