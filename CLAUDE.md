@@ -80,6 +80,8 @@ Bonita owns the process flow and the offer-window timer. Django owns forms and d
 - Calls happen explicitly from views through `apps/bonita/services.py`. There are no signals.
   - `emergency_create` calls `start_emergency_process`. It instantiates the process with contract inputs `emergencia_id_input` and `duracion_minutos_input`, then auto-executes the human task "Registrar Emergencia".
   - `lot_create` calls `advance_lot_publication` when an emergency moves from `registered` to `lots_published`. It executes "Revisar informacion y desglosar en Lotes de Necesidades".
+  - Later human tasks go through `complete_task(emergency, task_name, contract, **bonita_credentials(request))`, with the task names as `TASK_*` constants in `services.py`: "Decidir Curso de Accion" (`inputDecision` = `reabrir`, `reformular` or `coberturaParcial`), "Seleccionar y Adjudicar Ofertas" (`ofertasAdjudicadasInput`, the JSON of the adjudicated offers built by `consolidated_payload`), "Monitorear tareas", and "Recibe notificacion y marca actividades finalizadas" (run once every adjudicated ONG has finished).
+  - Reads: `read_case_variable` (Monitoreo shows `codigo_compromiso`) and `fetch_archived_flow_nodes` (dashboard metric 8.2), both with the technical user from settings.
 - `BONITA_PROCESS_ID` is the process **name**, resolved to a numeric id on each call.
 - Bonita calls are **best-effort**. Failures are logged and stored as `ProcessInstance.status="error"` with `last_error`, and never block the user flow. Without Bonita running, emergencies still get created.
 
@@ -89,8 +91,8 @@ Bonita owns the process flow and the offer-window timer. Django owns forms and d
   - It is handled by `apps/bonita/views.py` `OffersByEmergencyView`.
   - Auth is the header `X-Internal-Token == BONITA_API_TOKEN`, with no DRF auth.
   - Side effect: the emergency moves from `lots_published` to `awaiting_validation`, which closes the offer window.
-- The `.proc` connectors also point at `/api/nacional/compromiso` and `/api/nacional/liberar`. These do not exist in Django; they are placeholders for the Entrega 3 national API. "Validacion Externa" has no connector yet.
-- Nothing in Django drives the process past the timer: validation, the coordinator decision, adjudication and execution.
+- After "Validacion Externa", Bonita forwards the national validation response to `POST /api/emergencies/<id>/validation/` (`ValidationResultView`, same token). `apply_validation_result` stores `assignment`, `quantity_enabled` and `validation_reasons` on each offer, moves enabled offers to `validated` and the rest to `rejected`, and the emergency to `awaiting_decision` or `awaiting_adjudication` from `all_lots_covered`. Idempotent.
+- `docs/Configuracion-Bonita.md` lists the Studio changes these endpoints and contracts need (parameters, connectors, contract input, token refresh). The `.proc` in the repo does not have them yet.
 
 ### Authentication
 
@@ -108,20 +110,23 @@ Bonita owns the process flow and the offer-window timer. Django owns forms and d
 - Data scoping happens **in each view**, not in a manager:
   - Operators see only their municipality's emergencies.
   - ONG representatives list and open only offers where `ong=user.ong`. On the offer form they also see, read-only, other ONGs' submitted/validated/adjudicated offers on the same emergency (`Emergency.visible_offers()`).
-- The DRF `EmergencyViewSet` and `OfferViewSet` are plain ModelViewSets with `IsAuthenticated` and no scoping. No view uses `IsInRole` yet; new DRF views should.
+- The DRF `EmergencyViewSet` and `OfferViewSet` are read-only, gated with `IsInRole` and scoped in `get_queryset` (operator: own municipality; ONG rep: own ONG; reps cannot list emergencies).
+- Operators adjudicate only their municipality's emergencies; ONG reps manage only their ONG's inventory and notifications.
 
 ### Domain state
 
-- Emergency statuses run `registered -> lots_published -> awaiting_validation -> awaiting_decision -> adjudicated -> executing -> closed`.
-- There is no state machine. Transitions are coded in views:
+- Emergency statuses run `registered -> lots_published -> awaiting_validation -> (awaiting_decision ->) awaiting_adjudication -> adjudicated -> executing -> closed`. From `awaiting_decision` the coordinator can also go back to `lots_published` (reabrir) or `registered` (reformular); both reset validated/rejected offers to `submitted`.
+- There is no state machine. Transitions are coded in views and services:
   - `emergencies/views.py` `lot_create` sets `lots_published`.
-  - The Bonita callback sets `awaiting_validation`.
-  - Later statuses are set only by `seed_demo`.
-  - No view moves an offer to `validated`, `rejected`, `adjudicated` or `withdrawn`. Those statuses come only from the seed or `/admin/`.
+  - The GET callback sets `awaiting_validation`; the validation callback sets `awaiting_decision` or `awaiting_adjudication` and offers to `validated`/`rejected`.
+  - `emergency_decide`, `emergency_adjudicate` (offers to `adjudicated`/`rejected`, one `Notification` per offer), `emergency_start_execution` (`executing`).
+  - `offers/views.py` `offer_withdraw` (`withdrawn`, new version) and `finish_activities` (sets `Offer.finished_at`; the last ONG closes the emergency).
+  - Local state always advances; Bonita failures only land on the `ProcessInstance`.
 - The offer window is enforced in `offers/views.py`: create and edit are allowed only while the emergency is `lots_published` and the offer is draft or submitted.
 - Offer versioning is manual. `offer_edit` bumps `Offer.version` and writes an immutable `OfferVersion` JSON snapshot. The DRF API does not create versions.
-- `Lot.quantity_covered` sums validated and adjudicated offers.
-- `organizations` holds `ONG`, `Certification` and `InventoryItem`.
+- `Lot.quantity_covered` sums validated and adjudicated offers. `Lot.quantity_enabled`, `has_primary` and `is_covered` reproduce the national coverage from the stored assignments.
+- `organizations` holds `ONG`, `Certification` and `InventoryItem` (CRUD for the ONG rep under `/organizations/inventory/`). `offers` also holds `Notification`.
+- `dashboard/metrics.py` computes the section 8 metrics; 8.2 loads as an HTMX partial (`/dashboard/stage-times/`) and `/dashboard/export/` serves CSV or JSON. Charts use Chart.js from cdnjs on the dashboard page only.
 - Geography (`apps/geo`) comes from a committed Georef JSON (`apps/geo/data/georef.json`, loaded by `load_georef`, no network).
   - HTMX is used on two forms:
     - The emergency form's province to locality select calls `/geo/localities/?province=<id>`, which returns `templates/geo/_locality_options.html`.

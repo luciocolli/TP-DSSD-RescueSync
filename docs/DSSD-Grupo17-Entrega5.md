@@ -113,6 +113,7 @@ flowchart LR
         CU12((CU12 Liberar recursos))
         CU13((CU13 Consultar indicadores))
         CU14((CU14 Registrar ONG en el Sistema Nacional))
+        CU15((CU15 Gestionar inventario))
     end
 
     OP --- CU01
@@ -126,6 +127,7 @@ flowchart LR
     ONG --- CU05
     ONG --- CU11
     ONG --- CU14
+    ONG --- CU15
     AU --- CU13
     BON --- CU06
     CU06 --- NAC
@@ -143,17 +145,18 @@ flowchart LR
 | CU01 | Registrar emergencia | Operador Municipal | Carga tipo de desastre, gravedad, zona, descripción y duración de la convocatoria. Se inicia el proceso en Bonita. |
 | CU02 | Desglosar en lotes y publicar | Centro Coordinador | Divide la emergencia en lotes de necesidades cuantificados y publica la convocatoria. |
 | CU03 | Cargar oferta de ayuda | Representante de ONG | Ofrece una cantidad de un recurso para un lote, total o parcial. |
-| CU04 | Modificar oferta | Representante de ONG | Actualiza su oferta dentro de la ventana. Cada cambio genera una nueva versión. |
+| CU04 | Modificar oferta | Representante de ONG | Actualiza su oferta dentro de la ventana. Cada cambio genera una nueva versión. Mientras la ventana siga abierta también puede retirarla, y el retiro queda como una versión más. |
 | CU05 | Ver ofertas de otras ONGs | Representante de ONG | Consulta en solo lectura lo que ofrecen las otras ONGs en la misma emergencia (consorcio). |
-| CU06 | Cerrar convocatoria y validar ofertas | Bonita (temporizador) | Al vencer el plazo, se reúnen las ofertas y el Sistema Nacional las evalúa por nivel de competencia. |
-| CU07 | Decidir curso de acción | Centro Coordinador | Ante cobertura insuficiente, elige reformular los lotes o continuar con cobertura parcial. |
-| CU08 | Adjudicar ofertas | Operador Municipal | Elige, entre las ofertas validadas, las que mejor cubren sus necesidades. Se notifica a las ONGs. |
+| CU06 | Cerrar convocatoria y validar ofertas | Bonita (temporizador) | Al vencer el plazo, Bonita pide las ofertas a la aplicación, que deja de aceptar cambios, y el Sistema Nacional las evalúa por nivel de competencia. Bonita le informa el resultado a la aplicación, que marca cada oferta como validada (principal o de apoyo) o rechazada, con sus motivos. |
+| CU07 | Decidir curso de acción | Centro Coordinador | Ante cobertura insuficiente, ve la cobertura de cada lote y elige reabrir la convocatoria con los mismos lotes, reformular los lotes o continuar con cobertura parcial. |
+| CU08 | Adjudicar ofertas | Operador Municipal | Elige, entre las ofertas validadas, las que mejor cubren sus necesidades. Cada ONG recibe en la aplicación una notificación que indica si su oferta fue seleccionada. |
 | CU09 | Comprometer recursos | Sistema Nacional | Reserva el stock de las ofertas adjudicadas para que no se use en otra emergencia. |
-| CU10 | Monitorear ejecución | Centro Coordinador | Sigue el avance del despliegue de las ONGs adjudicadas. |
-| CU11 | Marcar actividades finalizadas | Representante de ONG | Informa que su ONG terminó su trabajo en la emergencia. |
+| CU10 | Monitorear ejecución | Centro Coordinador | Inicia la ejecución y sigue, por ONG, el avance del despliegue y el resultado del compromiso nacional. |
+| CU11 | Marcar actividades finalizadas | Representante de ONG | Informa que su ONG terminó su trabajo en la emergencia. Cuando terminan todas las ONGs adjudicadas, la emergencia se cierra y se liberan los recursos. |
 | CU12 | Liberar recursos | Sistema Nacional | Devuelve el stock comprometido para que quede disponible en otras emergencias. |
-| CU13 | Consultar indicadores | Auditor / Directivo, Coordinador | Revisa el dashboard con las métricas del proceso (sección 8). |
+| CU13 | Consultar indicadores | Auditor / Directivo, Coordinador | Revisa el dashboard con las métricas del proceso (sección 8) en gráficos interactivos y exporta los datos en CSV o JSON. |
 | CU14 | Registrar ONG en el Sistema Nacional | Representante de ONG | Da de alta su ONG con certificaciones y stock. Queda pendiente hasta que un administrador nacional la habilita. |
+| CU15 | Gestionar inventario | Representante de ONG | Da de alta, edita y elimina los recursos disponibles de su ONG. Es la base de la métrica 8.4. |
 
 
 ## 4. Arquitectura final
@@ -276,7 +279,7 @@ Representante de ONG y Sistema Nacional.
 
 La solución expone dos grupos de servicios web. El principal es la **API del Sistema Nacional**,
 desplegada en la PaaS Render como contenedor Docker y documentada con Swagger (`<BASE_URL>/api/docs/`).
-El segundo es un **servicio interno de la aplicación web** que Bonita consume al cerrar la convocatoria.
+El segundo son dos **servicios internos de la aplicación web** que Bonita consume al cerrar la convocatoria y al terminar la validación.
 Todos intercambian JSON, salvo el pedido de token, que usa el formato de formulario de OAuth2.
 
 ### 6.1 API del Sistema Nacional (Render)
@@ -302,7 +305,8 @@ de pedidos por minuto u hora.
 
 | Servicio | Método y ruta | Entradas | Salidas | Funcionalidad |
 |---|---|---|---|---|
-| Listado consolidado de ofertas | `GET /api/emergencies/{id}/offers/` | Id de emergencia, header `X-Internal-Token`, filtro opcional por estado de oferta | Emergencia (id, estado, gravedad), sus lotes y sus ofertas (lote, recurso, ONG y CUIT, cantidad, versión, estado) | Lo llama Bonita cuando vence el temporizador. Devuelve las ofertas vigentes y cierra la convocatoria. Su respuesta es el cuerpo que Bonita envía a la validación y al compromiso. |
+| Listado consolidado de ofertas | `GET /api/emergencies/{id}/offers/` | Id de emergencia, header `X-Internal-Token`, filtro opcional por estado de oferta | Emergencia (id, estado, gravedad), sus lotes y sus ofertas (lote, recurso, ONG y CUIT, cantidad, versión, estado) | Lo llama Bonita cuando vence el temporizador. Devuelve las ofertas vigentes y cierra la convocatoria. Su respuesta es el cuerpo que Bonita envía a la validación. Al adjudicar, la aplicación le pasa a Bonita el mismo formato con solo las ofertas adjudicadas, que es lo que se compromete. |
+| Resultado de la validación | `POST /api/emergencies/{id}/validation/` | Respuesta de la validación nacional, header `X-Internal-Token` | Estado de la emergencia y cantidad de ofertas actualizadas | Lo llama Bonita al terminar la validación externa. Marca cada oferta como validada (principal o de apoyo) o rechazada y deja la emergencia esperando la decisión del coordinador o la adjudicación, según `all_lots_covered`. Es idempotente. |
 
 ---
 
@@ -333,6 +337,7 @@ sequenceDiagram
     NAC-->>BON: access_token
     BON->>NAC: POST /api/validations/ (Bearer)
     NAC-->>BON: perfiles por oferta, all_lots_covered
+    BON->>APP: POST /api/emergencies/id/validation/ (X-Internal-Token)
     alt lotes no cubiertos
         BON->>CO: tarea "Decidir Curso de Accion"
         CO-->>BON: reformular lotes o cobertura parcial
