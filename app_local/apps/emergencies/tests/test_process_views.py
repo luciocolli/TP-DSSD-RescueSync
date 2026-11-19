@@ -216,6 +216,86 @@ def test_adjudicate_requires_one_offer_per_lot(
     assert emergency.status == EmergencyStatus.ADJUDICATED
 
 
+# ---- adjudicate again after the national commitment failed ----
+
+
+def _shortfall(offer, missing=3):
+    return {
+        "offer_id": offer.pk,
+        "resource_type": offer.lot.resource_type,
+        "requested": offer.quantity_committed,
+        "missing": missing,
+    }
+
+
+@pytest.fixture
+def second_lot(validated, rep_ong):
+    """Another lot of the same emergency with one validated offer."""
+    emergency, offer, _ = validated
+    lot = offer.lot.__class__.objects.create(
+        emergency=emergency, resource_type="mantas", quantity_required=50
+    )
+    return Offer.objects.create(
+        lot=lot,
+        ong=offer.ong,
+        quantity_committed=50,
+        status=OfferStatus.VALIDATED,
+        assignment="primary",
+        quantity_enabled=50,
+        submitted_by=rep_ong,
+    )
+
+
+def test_adjudicate_shows_what_the_national_system_could_not_reserve(
+    client_as, operador, validated
+):
+    emergency, offer, _ = validated
+    emergency.commitment_shortfalls = [_shortfall(offer)]
+    _set_status(emergency, EmergencyStatus.AWAITING_ADJUDICATION)
+    page = client_as(operador).get(reverse("emergencies:adjudicate", args=[emergency.pk]))
+    html = page.content.decode()
+    assert f"{offer.ong.name}, Agua potable (litros): faltan 3 de 10" in html
+    assert "Sin stock suficiente" in html
+    detail = client_as(operador).get(emergency.get_absolute_url()).content.decode()
+    assert "tiene que volver a adjudicar" in detail
+
+
+def test_fully_short_lot_may_be_left_out(
+    client_as, operador, validated, second_lot, complete_task
+):
+    emergency, offer, support = validated
+    emergency.commitment_shortfalls = [_shortfall(offer), _shortfall(support, 1)]
+    _set_status(emergency, EmergencyStatus.AWAITING_ADJUDICATION)
+
+    client_as(operador).post(
+        reverse("emergencies:adjudicate", args=[emergency.pk]), {"offers": [str(second_lot.pk)]}
+    )
+
+    emergency.refresh_from_db()
+    assert (emergency.status, emergency.commitment_shortfalls) == (
+        EmergencyStatus.ADJUDICATED,
+        [],
+    )
+    payload = json.loads(complete_task.call_args.args[2]["ofertasAdjudicadasInput"])
+    assert [o["id"] for o in payload["offers"]] == [second_lot.pk]
+
+
+def test_partly_short_lot_still_needs_an_offer(
+    client_as, operador, validated, second_lot, complete_task
+):
+    emergency, offer, _ = validated
+    emergency.commitment_shortfalls = [_shortfall(offer)]
+    _set_status(emergency, EmergencyStatus.AWAITING_ADJUDICATION)
+
+    client_as(operador).post(
+        reverse("emergencies:adjudicate", args=[emergency.pk]), {"offers": [str(second_lot.pk)]}
+    )
+
+    emergency.refresh_from_db()
+    assert emergency.status == EmergencyStatus.AWAITING_ADJUDICATION
+    complete_task.assert_not_called()
+
+
 def test_list_flags_pending_adjudication_and_is_not_cached(client_as, operador, validated):
     emergency, _, _ = validated
     _set_status(emergency, EmergencyStatus.AWAITING_ADJUDICATION)
