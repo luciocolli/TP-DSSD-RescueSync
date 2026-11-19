@@ -74,6 +74,10 @@ class Emergency(models.Model):
         default=60,
         help_text="Tiempo que tienen las ONGs para cargar sus ofertas.",
     )
+    # What the national commitment could not reserve; the operator adjudicates again.
+    commitment_shortfalls = models.JSONField(
+        "Faltantes de la reserva nacional", default=list, blank=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

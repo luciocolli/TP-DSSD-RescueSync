@@ -235,15 +235,21 @@ def emergency_adjudicate(request, pk: int):
         .select_related("lot", "ong")
         .order_by("lot__resource_type", "assignment", "pk")
     )
+    short_ids, short_lines = _shortage(emergency, offers)
     if request.method == "POST":
         chosen_ids = {int(v) for v in request.POST.getlist("offers") if v.isdigit()}
         chosen_lots = {o.lot_id for o in offers if o.pk in chosen_ids}
-        # Every lot with validated offers needs one: adjudication cannot be undone.
+        # A lot whose every offer lacked national stock may stay out, or it would loop forever.
+        lot_offers = {}
+        for o in offers:
+            lot_offers.setdefault(o.lot_id, set()).add(o.pk)
+        short_lots = {lot for lot, ids in lot_offers.items() if ids <= short_ids}
+        # Every other lot with validated offers needs one: adjudication cannot be undone.
         missing = sorted(
             {
                 f"{o.lot.get_resource_type_display()} x{o.lot.quantity_required}"
                 for o in offers
-                if o.lot_id not in chosen_lots
+                if o.lot_id not in chosen_lots and o.lot_id not in short_lots
             }
         )
         if not chosen_lots:
@@ -269,7 +275,9 @@ def emergency_adjudicate(request, pk: int):
                         ),
                     )
                 emergency.status = EmergencyStatus.ADJUDICATED
-                emergency.save(update_fields=["status", "updated_at"])
+                # Cleared before Bonita runs: its commitment callback may store a new shortage.
+                emergency.commitment_shortfalls = []
+                emergency.save(update_fields=["status", "commitment_shortfalls", "updated_at"])
             # Bonita commits exactly these offers in the national system.
             payload = consolidated_payload(emergency, OfferStatus.ADJUDICATED)
             ok = complete_task(
@@ -283,8 +291,31 @@ def emergency_adjudicate(request, pk: int):
             return redirect(emergency.get_absolute_url())
 
     return render(
-        request, "emergencies/adjudicate.html", {"emergency": emergency, "offers": offers}
+        request,
+        "emergencies/adjudicate.html",
+        {
+            "emergency": emergency,
+            "offers": offers,
+            "short_ids": short_ids,
+            "short_lines": short_lines,
+        },
     )
+
+
+def _shortage(emergency, offers) -> tuple[set[int], list[str]]:
+    """Offers the national commitment could not reserve, and one plain line per shortfall."""
+    by_id = {o.pk: o for o in offers}
+    short_ids, lines = set(), []
+    for shortfall in emergency.commitment_shortfalls:
+        offer = by_id.get(shortfall.get("offer_id"))
+        if offer is None:
+            continue
+        short_ids.add(offer.pk)
+        lines.append(
+            f"{offer.ong.name}, {offer.lot.get_resource_type_display()}: faltan "
+            f"{shortfall.get('missing')} de {shortfall.get('requested')}"
+        )
+    return short_ids, lines
 
 
 @role_required("centro_coordinador")

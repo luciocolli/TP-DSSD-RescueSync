@@ -12,7 +12,7 @@ from apps.emergencies.models import Emergency, EmergencyStatus
 from apps.offers.models import Assignment, OfferStatus
 
 from .models import ProcessInstance
-from .services import apply_validation_result, consolidated_payload
+from .services import apply_commitment_result, apply_validation_result, consolidated_payload
 
 
 class OffersByEmergencyView(APIView):
@@ -154,6 +154,66 @@ class ValidationResultView(APIView):
         return Response(
             {"emergency_id": emergency.id, "status": emergency.status, "updated_offers": updated}
         )
+
+
+
+class CommitmentResultSerializer(serializers.Serializer):
+    """What the `informarCompromiso` connector sends after "Registrar Compromiso Nacional"."""
+
+    status_code = serializers.IntegerField(allow_null=True)
+    body = serializers.JSONField(allow_null=True, required=False, default=None)
+
+
+class CommitmentResultView(APIView):
+    """POST /api/emergencies/<id>/commitment/
+
+    Bonita calls it after "Registrar Compromiso Nacional". When the national system could not
+    reserve the resources, the emergency goes back to the operator's adjudication, like the
+    gateway "Evaluar compromiso de los recursos" does in Bonita.
+    Auth: shared token via X-Internal-Token header.
+    """
+
+    authentication_classes = []
+    permission_classes = []
+
+    @extend_schema(
+        tags=["bonita"],
+        summary="Resultado de la reserva de recursos en el Sistema Nacional",
+        description=(
+            "Bonita informa aca el codigo y la respuesta de `POST /api/emergencies/<id>/"
+            "commitments/` del Sistema Nacional. Con 200 o 201 la emergencia sigue adjudicada. "
+            "Con cualquier otro codigo vuelve a esperar la adjudicacion: las ofertas habilitadas "
+            "se pueden elegir de nuevo, se guardan los faltantes y se avisa a las ONGs. Solo "
+            "aplica a emergencias adjudicadas; si no, responde 409 sin cambios."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="X-Internal-Token",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.HEADER,
+                required=True,
+                description="Token compartido con Bonita (settings.BONITA_API_TOKEN).",
+            ),
+        ],
+        request=CommitmentResultSerializer,
+        responses={200: dict, 400: dict, 403: dict, 404: dict, 409: dict},
+    )
+    def post(self, request, emergency_id: int):
+        token = request.headers.get("X-Internal-Token", "")
+        if token != settings.BONITA_API_TOKEN:
+            return Response({"detail": "Token invalido."}, status=status.HTTP_403_FORBIDDEN)
+
+        emergency = get_object_or_404(Emergency, pk=emergency_id)
+        if emergency.status != EmergencyStatus.ADJUDICATED:
+            return Response(
+                {"detail": "La emergencia no esta adjudicada; no se cambio nada."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        serializer = CommitmentResultSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        apply_commitment_result(emergency, data["status_code"], data["body"])
+        return Response({"emergency_id": emergency.id, "status": emergency.status})
 
 
 @role_required("centro_coordinador", "auditor")

@@ -10,7 +10,11 @@ from drf_spectacular.views import (
 from rest_framework.authtoken.views import obtain_auth_token
 from rest_framework.routers import DefaultRouter
 
-from apps.bonita.views import OffersByEmergencyView, ValidationResultView
+from apps.bonita.views import (
+    CommitmentResultView,
+    OffersByEmergencyView,
+    ValidationResultView,
+)
 from apps.emergencies.api import EmergencyViewSet
 from apps.offers.api import OfferViewSet
 
@@ -33,6 +37,12 @@ urlpatterns = [
         "emergencies/<int:emergency_id>/validation/",
         ValidationResultView.as_view(),
         name="bonita-emergency-validation",
+    ),
+    # Bonita reports the national commitment result here
+    path(
+        "emergencies/<int:emergency_id>/commitment/",
+        CommitmentResultView.as_view(),
+        name="bonita-emergency-commitment",
     ),
     path("", include(router.urls)),
 ]

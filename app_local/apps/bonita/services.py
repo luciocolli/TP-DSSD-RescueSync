@@ -10,7 +10,7 @@ from django.db import transaction
 
 from apps.emergencies.models import Emergency, EmergencyStatus
 from apps.offers.api import ConsolidatedOfferSerializer
-from apps.offers.models import Assignment, Offer, OfferStatus
+from apps.offers.models import Assignment, Notification, Offer, OfferStatus
 
 from .client import BonitaClient, BonitaError
 from .models import ProcessInstance
@@ -280,3 +280,58 @@ def apply_validation_result(emergency: Emergency, result: dict) -> int:
     )
     emergency.save(update_fields=["status", "updated_at"])
     return len(offers)
+
+
+# National commitment answers that mean the resources were reserved.
+COMMITTED_CODES = (200, 201)
+# Stored when the national answer carries no shortfall detail (5xx, timeout, reused ids).
+UNKNOWN_SHORTFALL = {"offer_id": None}
+
+
+@transaction.atomic
+def apply_commitment_result(emergency: Emergency, status_code: int | None, body) -> None:
+    """Route the emergency like the Bonita gateway after "Registrar Compromiso Nacional".
+
+    Reserved: the stored shortage is cleared. Anything else sends the emergency back to the
+    operator's adjudication: the offers the national validation enabled are selectable again,
+    the shortage is stored for the adjudication screen and the adjudicated ONGs are notified.
+    The caller checks that the emergency is adjudicated.
+    """
+    if status_code in COMMITTED_CODES:
+        emergency.commitment_shortfalls = []
+        emergency.save(update_fields=["commitment_shortfalls", "updated_at"])
+        return
+
+    shortfalls = body.get("shortfalls") if isinstance(body, dict) else None
+    shortfalls = [s for s in shortfalls or [] if isinstance(s, dict)] or [UNKNOWN_SHORTFALL]
+    offers = Offer.objects.select_for_update().filter(
+        lot__emergency=emergency,
+        status__in=[OfferStatus.ADJUDICATED, OfferStatus.REJECTED],
+        assignment__in=[Assignment.PRIMARY, Assignment.SUPPORT],
+    )
+    adjudicated = {}
+    for offer in offers.filter(status=OfferStatus.ADJUDICATED).select_related("ong", "lot"):
+        adjudicated.setdefault(offer.ong, []).append(offer)
+    reason = (
+        "el Sistema Nacional no tenia stock suficiente"
+        if shortfalls != [UNKNOWN_SHORTFALL]
+        else "el Sistema Nacional no pudo reservar los recursos"
+    )
+    for ong, ong_offers in adjudicated.items():
+        listed = ", ".join(
+            f"#{o.pk} ({o.lot.get_resource_type_display()} x{o.quantity_committed})"
+            for o in ong_offers
+        )
+        noun = "tu oferta" if len(ong_offers) == 1 else "tus ofertas"
+        Notification.objects.create(
+            ong=ong,
+            emergency=emergency,
+            message=(
+                f"La adjudicacion de {noun} {listed} para {emergency.zone} quedo sin efecto: "
+                f"{reason}. La municipalidad va a volver a adjudicar."
+            )[:255],
+        )
+    offers.update(status=OfferStatus.VALIDATED)
+    emergency.status = EmergencyStatus.AWAITING_ADJUDICATION
+    emergency.commitment_shortfalls = shortfalls
+    emergency.save(update_fields=["status", "commitment_shortfalls", "updated_at"])
