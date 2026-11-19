@@ -17,7 +17,6 @@ bonita:case_list shows in practice.
 
 from __future__ import annotations
 
-import datetime as dt
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -51,7 +50,6 @@ LEGACY_USERNAMES = (
     "rep_bomberos",
     "auditor",
 )
-TODAY = dt.date.today()
 
 ROLE_LABELS = {
     "operador_municipal": "Operador Municipal",
@@ -229,19 +227,24 @@ DEMO_USERS: list[dict[str, Any]] = [
     },
 ]
 
-# (tax_id, certification_type, level, months_valid)
-CERTIFICATIONS: list[tuple[str, str, str, int]] = [
-    ("30-12345678-9", "Atencion primaria", "intermediate", 12),
-    ("30-12345678-9", "Logistica humanitaria", "basic", 8),
-    ("30-23456789-0", "Asistencia alimentaria", "advanced", 18),
-    ("30-23456789-0", "Apoyo psicosocial", "basic", 6),
-    ("30-34567890-1", "Atencion medica emergencia", "advanced", 18),
-    ("30-34567890-1", "Triaje hospitalario", "intermediate", 10),
-    ("30-45678901-2", "Rescate urbano", "advanced", 14),
-    ("30-45678901-2", "Manejo de incendios", "intermediate", 10),
+# (tax_id, resource_type, level): one per resource, as the national validation reads them.
+# Mirrors app_sistema_nacional seed_nacional CERTIFICATIONS; keep in sync.
+CERTIFICATIONS: list[tuple[str, str, str]] = [
+    ("30-12345678-9", "medicos", "intermediate"),
+    ("30-12345678-9", "alimentos", "basic"),
+    ("30-12345678-9", "agua", "basic"),
+    ("30-12345678-9", "mantas", "basic"),
+    ("30-23456789-0", "alimentos", "advanced"),
+    ("30-23456789-0", "agua", "advanced"),
+    ("30-23456789-0", "mantas", "basic"),
+    ("30-34567890-1", "medicos", "advanced"),
+    ("30-34567890-1", "medicamentos", "advanced"),
+    ("30-34567890-1", "enfermeros", "intermediate"),
+    ("30-45678901-2", "vehiculos", "advanced"),
+    ("30-45678901-2", "combustible", "intermediate"),
 ]
 
-# (tax_id, resource_type, available_quantity)
+# (tax_id, resource_type, available_quantity). Mirrors seed_nacional INVENTORY; keep in sync.
 INVENTORY: list[tuple[str, str, int]] = [
     ("30-12345678-9", "medicos", 12),
     ("30-12345678-9", "alimentos", 800),
@@ -658,14 +661,12 @@ class Command(BaseCommand):
         return out
 
     def _seed_certifications(self, ongs) -> None:
-        for tax_id, cert_type, level, months in CERTIFICATIONS:
+        labels = dict(Lot.RESOURCE_CHOICES)
+        for tax_id, resource_type, level in CERTIFICATIONS:
             obj, created = Certification.objects.get_or_create(
                 ong=ongs[tax_id],
-                certification_type=cert_type,
-                defaults={
-                    "level": level,
-                    "valid_until": TODAY + dt.timedelta(days=30 * months),
-                },
+                certification_type=labels[resource_type],
+                defaults={"level": level},
             )
             self._log("Certification", obj, created)
 

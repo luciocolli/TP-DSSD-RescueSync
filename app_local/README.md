@@ -30,6 +30,9 @@ make seed
 
 # 6) Correr server
 make run
+
+# Opcional: borrar todas las emergencias y dejar una lista para el camino feliz
+uv run python manage.py seed_happy_path            # --window 2 (minutos), --no-bonita
 ```
 
 Login en: <http://localhost:8000/accounts/login/>
@@ -90,6 +93,23 @@ Despues de actualizar desde una version anterior del seed, correr `make seed-res
 | `representante.bomberos` | Representante de ONG | Bomberos Voluntarios La Plata | 2 ofertas propias (1 validated, 1 adjudicated) |
 | `sistema.nacional` | Sistema Nacional (rol local auditor) | todo el pais | solo lectura, igual que el auditor |
 | `auditor.directivo` | Auditor / Directivo | todo el pais | emergencias, ofertas y casos Bonita en solo lectura; dashboard con totales y desgloses por estado |
+
+### Camino feliz en un paso (`seed_happy_path`)
+
+`seed_happy_path` borra **todas** las emergencias (con sus lotes, ofertas, versiones, notificaciones y
+ProcessInstances; los ids siguen creciendo, no se reinician), vuelve el inventario y las
+certificaciones de las 4 ONGs demo a los valores de `seed_demo` (las certificaciones son las mismas que
+las del Sistema Nacional: un recurso y un nivel cada una) y crea una emergencia de La Plata, gravedad
+Alta, ya en "lotes publicados": alimentos x1000, agua x3000 y medicos x15, con ofertas de Caritas
+(alimentos 1000 y agua 2000, principal), Cruz Roja (agua 1000, apoyo) y MSF (medicos 15, principal).
+La validacion nacional cubre los tres lotes. Tambien inicia el caso en Bonita como `operador.municipal`
+y publica los lotes como `coordinador.regional`.
+
+Antes de correrlo: restablecer el Sistema Nacional (`seed_nacional --reset`, o en Render la accion de
+admin "Restablecer datos de demo" sobre la lista de ONGs) y borrar los casos abiertos viejos en el
+portal de Bonita. Despues: esperar la ventana, adjudicar como `operador.municipal`, iniciar la
+ejecucion como `coordinador.regional` y finalizar como `representante.caritas`, `representante.ong` y
+`representante.msf`.
 
 ### Flujo recomendado para probar la app
 

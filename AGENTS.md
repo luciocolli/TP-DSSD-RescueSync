@@ -53,6 +53,7 @@ cp .env.example .env
 make migrate       # makemigrations + migrate
 make seed          # load_georef + seed_demo (idempotent)
 make seed-reset    # flush the whole DB (all rows), then migrate + load_georef + seed_demo
+uv run python manage.py seed_happy_path   # delete every emergency, publish one fully coverable (needs seed_demo)
 make run           # runserver on :8000
 make shell         # manage.py shell
 make test          # uv run pytest -q
@@ -64,7 +65,8 @@ uv run pytest apps/offers/tests/test_versioning.py::test_name -q      # one test
 ```
 
 - Ruff targets py312 with line-length 100 and the rules `E, F, I, B, UP, W` (`E501` ignored).
-- `seed_demo` (in `accounts`) creates the RBAC groups, users that mirror the Bonita organization in `app/organizations/RescueSync.xml`, and demo municipalities, ONGs (with certifications and inventory), emergencies, lots, offers with versions (several ONGs on the open Quilmes emergency), and ProcessInstances. `load_georef` (in `geo`) loads the geography.
+- `seed_happy_path` (in `emergencies`) deletes every emergency without resetting ids, restores the demo ONGs' inventory and certifications, and creates one high-severity emergency in `lots_published` whose offers the national validation fully covers; it starts the Bonita case as `operador.municipal` and publishes the lots as `coordinador.regional` (`--no-bonita` skips that). Reset the national side first (`seed_nacional --reset`, or the ONG admin action "Restablecer datos de demo").
+- `seed_demo` (in `accounts`) creates the RBAC groups, users that mirror the Bonita organization in `app/organizations/RescueSync.xml`, and demo municipalities, ONGs (with certifications and inventory that mirror `seed_nacional`; keep them in sync), emergencies, lots, offers with versions (several ONGs on the open Quilmes emergency), and ProcessInstances. `load_georef` (in `geo`) loads the geography.
 - Demo users all share the password `bpm` (see `app_local/README.md`). The `admin` user is a superuser. With Bonita down, the login falls back to `ModelBackend`, so demo users still work.
 - `tests/test_config.py` runs `makemigrations --check` and admin smoke tests over every registered model. A model change without its migration, or an admin that breaks, fails the suite.
 

@@ -19,6 +19,7 @@ make up          # postgres only
 make install     # uv sync
 make migrate
 make seed        # 4 demo ONGs + the `bonita` system client
+uv run python manage.py seed_nacional --reset  # back to the demo values, deletes every commitment
 make run         # http://localhost:8001/api/docs/
 make test
 make lint
@@ -42,6 +43,7 @@ make down
 | `THROTTLE_ANON` | `20/hour` | Rate limit of the public onboarding endpoint. |
 | `THROTTLE_AUTH` | `30/min` | Rate limit of `auth/token/` and `auth/login/`. |
 | `SEED_ON_START` | `false` | Container only: `true` runs `seed_nacional` after `migrate` on every start. |
+| `SEED_RESET` | `false` | `true` makes `seed_nacional` run with `--reset` (needs `SEED_ON_START=true` in the container). **Deletes every commitment on every start**, including Render's wake-ups: turn it back to `false` after the reset. |
 | `DJANGO_SUPERUSER_USERNAME` | empty | Superuser that `seed_nacional` creates or updates (needs the password too). |
 | `DJANGO_SUPERUSER_PASSWORD` | empty | Its password; re-seeding resets it to this value. |
 | `DJANGO_SUPERUSER_EMAIL` | empty | Optional email of that superuser. |
@@ -64,7 +66,7 @@ All routes are under `/api/`. "system" means a user in group `system` (or a supe
 
 Notes:
 - With `DJANGO_DEBUG=false` (including `make up-all`) cookies are `Secure`, `DJANGO_SECRET_KEY` must be set in `.env`.
-- `seed_nacional` only creates missing rows; it never overrides enabled state, stock or certification validity. It always resets the `bonita` password to `bpm` (the Bonita default, as in app_local).
+- `seed_nacional` only creates missing rows; it never overrides enabled state, stock or certification validity. `--reset` (or `SEED_RESET=true`) does: it deletes every commitment (deleted, not released, so reused app_local ids never answer 409), re-enables the 4 demo ONGs, restores their stock with nothing committed and replaces their certifications with the seed ones. The ONG admin action "Restablecer datos de demo" runs the same reset without a redeploy. It always resets the `bonita` password to `bpm` (the Bonita default, as in app_local).
 - With `DJANGO_SUPERUSER_USERNAME` and `DJANGO_SUPERUSER_PASSWORD` set, `seed_nacional` also creates
   that superuser, or resets its password and email if it exists. It never promotes an existing
   non-superuser account (for example `bonita`, or a user left by an older onboarding that still
@@ -115,3 +117,7 @@ Render's free plan has no shell, so the seed and the admin come from the environ
 2. Leave the service's "Docker Command" empty; a value there replaces the image `CMD`.
 3. Deploy or restart. The log shows `Seeded 4 ONGs ...` and the superuser line. Re-runs on later
    starts are safe because the seed is idempotent.
+4. To start a demo from clean data, use the admin action "Restablecer datos de demo" on the ONG list
+   (`/admin/ongs/ong/`, select any ONG). The alternative is `SEED_RESET=true` plus a restart, then
+   setting it back to `false`: the free plan restarts on every wake-up and would wipe the commitments
+   in the middle of a demo.

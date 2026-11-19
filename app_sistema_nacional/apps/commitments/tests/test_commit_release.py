@@ -147,6 +147,25 @@ def test_release_without_body(system_client, ongs):
     assert system_client.post(release_url(), format="json").status_code == 200
 
 
+def test_release_as_bonita_sends_it(system_client, ongs):
+    """The `liberarRecursos` connector posts the literal string "{}" as application/json."""
+    system_client.post(
+        commit_url(), body(offers=[offer(1, "A", 50), offer(2, "B", 40)]), format="json"
+    )
+    response = system_client.post(release_url(), "{}", content_type="application/json")
+    assert response.json()["released"] == 2
+    assert (committed("A"), committed("B")) == (0, 0)
+
+
+def test_release_only_touches_its_emergency(system_client, ongs):
+    system_client.post(commit_url(), body(offers=[offer(1, "A", 50)]), format="json")
+    system_client.post(
+        commit_url(2), body(emergency_id=2, offers=[offer(2, "A", 30)]), format="json"
+    )
+    assert system_client.post(release_url(), {}, format="json").json()["released"] == 1
+    assert committed("A") == 30
+
+
 # ---- concurrency ----
 
 
