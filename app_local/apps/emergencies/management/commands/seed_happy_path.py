@@ -1,13 +1,15 @@
 """Clean slate for the happy path: one emergency whose offers the national API fully covers.
 
-Deletes every emergency (rows only: ids keep growing, so they never collide with commitments the
-national API still holds), restores the demo ONGs' inventory and certifications, and publishes
-one emergency in Bonita as operador.municipal and coordinador.regional would from the UI.
+Deletes every emergency and moves the id sequence to a value the shared national API has never
+seen, restores the demo ONGs' inventory and certifications (the same ones Render holds), and
+publishes one emergency in Bonita as operador.municipal and coordinador.regional would from the UI.
 """
+
+import time
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.management.commands.seed_demo import (
@@ -22,13 +24,15 @@ from apps.offers.models import OfferStatus
 from apps.organizations.models import ONG, Certification, InventoryItem
 
 # Severity high: Caritas (advanced) and MSF (advanced) are primary, Cruz Roja (basic) support.
-LOTS = [("alimentos", 1000), ("agua", 3000), ("medicos", 15)]
+# Small quantities: they fit the stock still available on Render (Caritas agua 2000, MSF
+# medicos 17) even if a couple of earlier runs were left half done with stock committed.
+LOTS = [("alimentos", 500), ("agua", 1500), ("medicos", 5)]
 # (resource_type, rep username, quantity); every lot reaches its quantity with a primary.
 OFFERS = [
-    ("alimentos", "representante.caritas", 1000),
-    ("agua", "representante.caritas", 2000),
-    ("agua", "representante.ong", 1000),
-    ("medicos", "representante.msf", 15),
+    ("alimentos", "representante.caritas", 500),
+    ("agua", "representante.caritas", 1000),
+    ("agua", "representante.ong", 500),
+    ("medicos", "representante.msf", 5),
 ]
 USERNAMES = ["operador.municipal", "coordinador.regional"] + [u for _, u, _ in OFFERS]
 
@@ -52,6 +56,14 @@ class Command(BaseCommand):
         with transaction.atomic():
             deleted = Emergency.objects.count()
             Emergency.objects.all().delete()
+            # Unix minutes as the next ids: the shared national API answers 409 when an
+            # emergency id it already committed and released comes back, and the group's
+            # machines all count from 1. This id is new there and unique per machine and run.
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT setval(pg_get_serial_sequence(%s, 'id'), %s)",
+                    [Emergency._meta.db_table, int(time.time() // 60)],
+                )
             self._reset_ongs()
             operator = users["operador.municipal"]
             emergency = Emergency.objects.create(
@@ -123,9 +135,9 @@ class Command(BaseCommand):
 
     def _print_next_steps(self, emergency):
         self.stdout.write(
-            "\nAntes de probar: el Sistema Nacional tiene que estar restablecido "
-            "(seed_nacional --reset o, en Render, la accion de admin 'Restablecer datos de demo'), "
-            "y conviene borrar los casos abiertos viejos en el portal de Bonita.\n"
+            "\nFunciona contra Render tal como esta, sin restablecerlo. Conviene borrar los casos "
+            "abiertos viejos en el portal de Bonita. Llevar cada corrida hasta el cierre: es lo "
+            "que libera el stock en el Sistema Nacional.\n"
             f"\nSiguientes pasos (todos con password {DEMO_PASSWORD}):\n"
             f"  1. Esperar {emergency.convocatoria_window_minutes} min: la emergencia pasa a "
             "'Esperando adjudicacion' con las 4 ofertas validadas.\n"

@@ -1,6 +1,7 @@
 """seed_happy_path: clean slate plus one emergency the national validation fully covers."""
 
 import io
+import time
 from unittest.mock import patch
 
 import pytest
@@ -35,14 +36,14 @@ def demo():
 
 
 def test_happy_path_replaces_every_emergency(demo):
-    old_ids = set(Emergency.objects.values_list("pk", flat=True))
     InventoryItem.objects.update(available_quantity=1)
     Certification.objects.update(level="basic")
+    minutes_before = int(time.time() // 60)
 
     call_command("seed_happy_path", "--no-bonita", "--window", "3", stdout=io.StringIO())
 
     emergency = Emergency.objects.get()
-    assert emergency.pk > max(old_ids)  # sequences are not reset
+    assert emergency.pk > minutes_before  # an id the shared national API has never seen
     assert (emergency.status, emergency.severity, emergency.convocatoria_window_minutes) == (
         EmergencyStatus.LOTS_PUBLISHED,
         "high",
@@ -50,13 +51,13 @@ def test_happy_path_replaces_every_emergency(demo):
     )
     assert emergency.municipality == emergency.operator.municipality
     lots = {lot.resource_type: lot.quantity_required for lot in emergency.lots.all()}
-    assert lots == {"alimentos": 1000, "agua": 3000, "medicos": 15}
+    assert lots == {"alimentos": 500, "agua": 1500, "medicos": 5}
     offers = Offer.objects.select_related("ong", "submitted_by")
     assert {(o.ong.tax_id, o.lot.resource_type, o.quantity_committed) for o in offers} == {
-        ("30-23456789-0", "alimentos", 1000),
-        ("30-23456789-0", "agua", 2000),
-        ("30-12345678-9", "agua", 1000),
-        ("30-34567890-1", "medicos", 15),
+        ("30-23456789-0", "alimentos", 500),
+        ("30-23456789-0", "agua", 1000),
+        ("30-12345678-9", "agua", 500),
+        ("30-34567890-1", "medicos", 5),
     }
     assert all(o.status == OfferStatus.SUBMITTED and o.submitted_by.ong == o.ong for o in offers)
     assert {

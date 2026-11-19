@@ -97,19 +97,20 @@ Despues de actualizar desde una version anterior del seed, correr `make seed-res
 ### Camino feliz en un paso (`seed_happy_path`)
 
 `seed_happy_path` borra **todas** las emergencias (con sus lotes, ofertas, versiones, notificaciones y
-ProcessInstances; los ids siguen creciendo, no se reinician), vuelve el inventario y las
-certificaciones de las 4 ONGs demo a los valores de `seed_demo` (las certificaciones son las mismas que
-las del Sistema Nacional: un recurso y un nivel cada una) y crea una emergencia de La Plata, gravedad
-Alta, ya en "lotes publicados": alimentos x1000, agua x3000 y medicos x15, con ofertas de Caritas
-(alimentos 1000 y agua 2000, principal), Cruz Roja (agua 1000, apoyo) y MSF (medicos 15, principal).
-La validacion nacional cubre los tres lotes. Tambien inicia el caso en Bonita como `operador.municipal`
-y publica los lotes como `coordinador.regional`.
+ProcessInstances) y lleva la numeracion de emergencias a un valor nuevo basado en la hora, que el Sistema
+Nacional compartido en Render nunca vio (si recibe un numero de emergencia ya comprometido y liberado,
+responde 409). Vuelve el inventario y las certificaciones de las 4 ONGs demo a los valores de `seed_demo`,
+que son los mismos que tiene Render (un recurso y un nivel por certificacion), y crea una emergencia de
+La Plata, gravedad Alta, ya en "lotes publicados": alimentos x500, agua x1500 y medicos x5, con ofertas
+de Caritas (alimentos 500 y agua 1000, principal), Cruz Roja (agua 500, apoyo) y MSF (medicos 5,
+principal). La validacion nacional cubre los tres lotes. Tambien inicia el caso en Bonita como
+`operador.municipal` y publica los lotes como `coordinador.regional`.
 
-Antes de correrlo: restablecer el Sistema Nacional (`seed_nacional --reset`, o en Render la accion de
-admin "Restablecer datos de demo" sobre la lista de ONGs) y borrar los casos abiertos viejos en el
-portal de Bonita. Despues: esperar la ventana, adjudicar como `operador.municipal`, iniciar la
-ejecucion como `coordinador.regional` y finalizar como `representante.caritas`, `representante.ong` y
-`representante.msf`.
+Funciona contra Render tal como esta: no hace falta restablecerlo. Las cantidades son chicas para que
+entren aunque alguna corrida anterior haya quedado a medias con stock comprometido. Conviene borrar los
+casos abiertos viejos en el portal de Bonita. Despues: esperar la ventana, adjudicar como
+`operador.municipal`, iniciar la ejecucion como `coordinador.regional` y finalizar como
+`representante.caritas`, `representante.ong` y `representante.msf` (el cierre libera el stock).
 
 ### Flujo recomendado para probar la app
 
