@@ -186,6 +186,43 @@ def test_adjudicate_requires_a_selection(client_as, operador, validated, complet
     complete_task.assert_not_called()
 
 
+def test_adjudicate_requires_one_offer_per_lot(
+    client_as, operador, validated, rep_ong, complete_task
+):
+    emergency, offer, support = validated
+    water = offer.lot.__class__.objects.create(
+        emergency=emergency, resource_type="agua", quantity_required=100
+    )
+    water_offer = Offer.objects.create(
+        lot=water,
+        ong=offer.ong,
+        quantity_committed=100,
+        status=OfferStatus.VALIDATED,
+        assignment="primary",
+        quantity_enabled=100,
+        submitted_by=rep_ong,
+    )
+    _set_status(emergency, EmergencyStatus.AWAITING_ADJUDICATION)
+    url = reverse("emergencies:adjudicate", args=[emergency.pk])
+
+    client_as(operador).post(url, {"offers": [str(offer.pk)]})
+    emergency.refresh_from_db()
+    assert emergency.status == EmergencyStatus.AWAITING_ADJUDICATION
+    complete_task.assert_not_called()
+
+    client_as(operador).post(url, {"offers": [str(offer.pk), str(water_offer.pk)]})
+    emergency.refresh_from_db()
+    assert emergency.status == EmergencyStatus.ADJUDICATED
+
+
+def test_list_flags_pending_adjudication_and_is_not_cached(client_as, operador, validated):
+    emergency, _, _ = validated
+    _set_status(emergency, EmergencyStatus.AWAITING_ADJUDICATION)
+    response = client_as(operador).get(reverse("emergencies:list"))
+    assert "Pendiente: adjudicar ofertas" in response.content.decode()
+    assert "no-cache" in response["Cache-Control"]
+
+
 def test_adjudicate_hidden_from_other_municipality(client_as, make_user, other_muni, validated):
     emergency, _, _ = validated
     _set_status(emergency, EmergencyStatus.AWAITING_ADJUDICATION)

@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts.decorators import role_required
@@ -27,6 +28,7 @@ from .forms import EmergencyForm, LotForm
 from .models import Emergency, EmergencyStatus
 
 
+@never_cache  # Bonita changes the status in the background: never show a cached list.
 @role_required("operador_municipal", "centro_coordinador", "auditor")
 def emergency_list(request):
     qs = Emergency.objects.select_related("municipality", "operator", "locality__province")
@@ -216,8 +218,21 @@ def emergency_adjudicate(request, pk: int):
     )
     if request.method == "POST":
         chosen_ids = {int(v) for v in request.POST.getlist("offers") if v.isdigit()}
-        if not any(o.pk in chosen_ids for o in offers):
+        chosen_lots = {o.lot_id for o in offers if o.pk in chosen_ids}
+        # Every lot with validated offers needs one: adjudication cannot be undone.
+        missing = sorted(
+            {
+                f"{o.lot.get_resource_type_display()} x{o.lot.quantity_required}"
+                for o in offers
+                if o.lot_id not in chosen_lots
+            }
+        )
+        if not chosen_lots:
             messages.error(request, "Selecciona al menos una oferta validada.")
+        elif missing:
+            messages.error(
+                request, "Elegi al menos una oferta por lote. Sin elegir: " + ", ".join(missing)
+            )
         else:
             with transaction.atomic():
                 for offer in offers:

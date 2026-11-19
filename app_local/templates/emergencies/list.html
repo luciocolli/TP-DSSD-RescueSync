@@ -8,7 +8,10 @@
   {% endif %}
 </div>
 
-<div class="card divide-y divide-slate-100 overflow-hidden">
+{# Re-fetches itself every 15s: Bonita moves the statuses in the background. #}
+<div id="emergency-list" class="card divide-y divide-slate-100 overflow-hidden"
+     hx-get="{{ request.get_full_path }}" hx-trigger="every 15s"
+     hx-select="#emergency-list" hx-swap="outerHTML">
   {% for e in emergencies %}
     <a href="{% url 'emergencies:detail' e.pk %}" class="list-row">
       <div class="min-w-0">
@@ -17,7 +20,12 @@
           {{ e.get_disaster_type_display }} - {{ e.get_severity_display }}
         </div>
       </div>
-      <div class="shrink-0">
+      <div class="shrink-0 flex flex-wrap items-center justify-end gap-2">
+        {% if request.user.is_operador and e.status == 'awaiting_adjudication' %}
+          <span class="badge badge-blue">Pendiente: adjudicar ofertas</span>
+        {% elif request.user.is_coordinador and e.status == 'awaiting_decision' %}
+          <span class="badge badge-blue">Pendiente: decidir curso de accion</span>
+        {% endif %}
         {% include "_status_badge.html" with status=e.status label=e.get_status_display %}
       </div>
     </a>
