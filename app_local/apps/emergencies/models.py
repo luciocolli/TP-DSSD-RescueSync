@@ -72,7 +72,7 @@ class Emergency(models.Model):
     )
     convocatoria_window_minutes = models.PositiveIntegerField(
         default=60,
-        help_text="Ventana temporal para que las ONGs carguen ofertas (Bonita Timer).",
+        help_text="Tiempo que tienen las ONGs para cargar sus ofertas.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

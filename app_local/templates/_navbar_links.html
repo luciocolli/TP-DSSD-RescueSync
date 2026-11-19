@@ -14,5 +14,5 @@
 {% if is_coordinador or is_auditor %}
   <a href="{% url 'emergencies:monitor' %}" class="{{ base }} text-slate-300 hover:bg-slate-700 hover:text-white">Monitoreo</a>
   <a href="{% url 'organizations:list' %}" class="{{ base }} {% if app == 'organizations' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">ONGs</a>
-  <a href="{% url 'bonita:case_list' %}" class="{{ base }} {% if app == 'bonita' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Casos Bonita</a>
+  <a href="{% url 'bonita:case_list' %}" class="{{ base }} {% if app == 'bonita' %}bg-slate-700 text-white{% else %}text-slate-300 hover:bg-slate-700 hover:text-white{% endif %}">Seguimiento</a>
 {% endif %}

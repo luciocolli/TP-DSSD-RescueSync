@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from apps.bonita.services import TASK_ADJUDICATE, TASK_DECIDE, TASK_LOTS, TASK_MONITOR
 from apps.emergencies.models import EmergencyStatus
+from apps.emergencies.views import commit_label
 from apps.offers.models import Notification, Offer, OfferStatus
 
 pytestmark = pytest.mark.django_db
@@ -259,6 +260,35 @@ def test_monitor_shows_progress_per_ong(client_as, auditor, validated):
     with patch("apps.emergencies.views.read_case_variable", return_value="201"):
         response = client_as(auditor).get(reverse("emergencies:monitor"))
     (row,) = response.context["rows"]
-    assert row["commit_code"] == "201"
+    assert row["commit_label"] == "Recursos reservados en el Sistema Nacional"
+    assert not row["no_stock"]
+    assert "HTTP" not in response.content.decode()
     assert len(row["ongs"]) == 2
     assert row["finished_count"] == 0
+
+
+@pytest.mark.parametrize(
+    "code,label",
+    [
+        (None, ""),
+        ("", ""),
+        ("200", "Recursos reservados en el Sistema Nacional"),
+        ("201", "Recursos reservados en el Sistema Nacional"),
+        ("409", "El Sistema Nacional no tiene stock suficiente"),
+        ("500", "Reserva de recursos pendiente"),
+    ],
+)
+def test_commit_label(code, label):
+    assert commit_label(code) == label
+
+
+def test_monitor_flags_missing_stock_without_technical_text(client_as, auditor, validated):
+    emergency, offer, _ = validated
+    _set_status(emergency, EmergencyStatus.EXECUTING)
+    Offer.objects.filter(pk=offer.pk).update(status=OfferStatus.ADJUDICATED)
+    with patch("apps.emergencies.views.read_case_variable", return_value="409"):
+        response = client_as(auditor).get(reverse("emergencies:monitor"))
+    html = response.content.decode()
+    assert response.context["rows"][0]["no_stock"]
+    assert "falta de stock" in html
+    assert "Bonita" not in html and "409" not in html

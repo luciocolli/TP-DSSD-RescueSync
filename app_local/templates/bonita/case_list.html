@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Casos Bonita{% endblock %}
+{% block title %}Seguimiento de procesos{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1 class="page-title">Casos de proceso (Bonita)</h1>
+  <h1 class="page-title">Seguimiento de procesos</h1>
 </div>
 
 <div class="card divide-y divide-slate-100 overflow-hidden">
@@ -10,19 +10,18 @@
     <div class="list-row">
       <div class="min-w-0">
         <div class="font-medium text-slate-900 break-words">Emergencia #{{ c.emergency_id }} - {{ c.emergency.zone }}</div>
-        <div class="text-sm text-slate-500">ID de caso: {{ c.bonita_case_id|default:"(sin asignar)" }}</div>
-        {% if c.last_error %}<p class="mt-1 text-xs text-red-600 break-words">{{ c.last_error }}</p>{% endif %}
+        <div class="text-sm text-slate-500">Nro. de seguimiento: {{ c.bonita_case_id|default:"(sin asignar)" }}</div>
       </div>
       <div class="shrink-0">
         {% if c.status == "started" %}{% include "_status_badge.html" with status=c.status label="Iniciado" %}
         {% elif c.status == "completed" %}{% include "_status_badge.html" with status=c.status label="Completado" %}
-        {% elif c.status == "error" %}{% include "_status_badge.html" with status=c.status label="Error" %}
+        {% elif c.status == "error" %}{% include "_status_badge.html" with status=c.status label="Con problemas" %}
         {% elif c.status == "cancelled" %}{% include "_status_badge.html" with status=c.status label="Cancelado" %}
-        {% else %}{% include "_status_badge.html" with status=c.status %}{% endif %}
+        {% else %}{% include "_status_badge.html" with status=c.status label="Pendiente" %}{% endif %}
       </div>
     </div>
   {% empty %}
-    <p class="empty-state">Sin casos iniciados.</p>
+    <p class="empty-state">Todavia no hay procesos iniciados.</p>
   {% endfor %}
 </div>
 {% endblock %}

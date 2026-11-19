@@ -73,6 +73,13 @@ class Offer(models.Model):
     def get_absolute_url(self) -> str:
         return reverse("offers:detail", kwargs={"pk": self.pk})
 
+    @property
+    def validation_reasons_display(self) -> list[str]:
+        """The national validation reasons in Spanish, for the UI."""
+        from .reasons import translate_reason  # imports the emergencies and organizations models
+
+        return [translate_reason(r) for r in self.validation_reasons]
+
     def snapshot(self) -> dict:
         return {
             "quantity_committed": self.quantity_committed,

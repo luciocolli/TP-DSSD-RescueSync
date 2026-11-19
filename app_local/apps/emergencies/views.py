@@ -1,6 +1,7 @@
 """Views for emergencies + lots. Operator and coordinator flows."""
 
 import json
+import logging
 
 from django.contrib import messages
 from django.db import transaction
@@ -11,6 +12,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts.decorators import role_required
 from apps.bonita.services import (
+    PROCESS_WARNING,
     TASK_ADJUDICATE,
     TASK_DECIDE,
     TASK_LOTS,
@@ -26,6 +28,22 @@ from apps.offers.models import Notification, Offer, OfferStatus
 
 from .forms import EmergencyForm, LotForm
 from .models import Emergency, EmergencyStatus
+
+logger = logging.getLogger(__name__)
+
+# HTTP status of the national commitment (Bonita case variable codigo_compromiso) -> UI label.
+COMMIT_LABELS = {
+    "200": "Recursos reservados en el Sistema Nacional",
+    "201": "Recursos reservados en el Sistema Nacional",
+    "409": "El Sistema Nacional no tiene stock suficiente",
+}
+
+
+def commit_label(code: str | None) -> str:
+    """Plain label for the national commitment result; empty while there is none."""
+    if not code:
+        return ""
+    return COMMIT_LABELS.get(str(code), "Reserva de recursos pendiente")
 
 
 @never_cache  # Bonita changes the status in the background: never show a cached list.
@@ -61,7 +79,8 @@ def emergency_create(request):
                 # Así evitamos que se ejecute dos veces.
 
             except Exception as exc:  # noqa: BLE001 - Bonita is external
-                messages.warning(request, f"Bonita no respondio: {exc}")
+                logger.warning("Bonita start failed for emergency %s: %s", emergency.pk, exc)
+                messages.warning(request, PROCESS_WARNING)
             messages.success(request, "Emergencia registrada.")
             return redirect(emergency.get_absolute_url())
     else:
@@ -140,7 +159,7 @@ DECISIONS = {
 
 def _bonita_warning(request, ok: bool) -> None:
     if not ok:
-        messages.warning(request, "Bonita no confirmo la tarea; revisar Casos Bonita.")
+        messages.warning(request, PROCESS_WARNING)
 
 
 @role_required("centro_coordinador")
@@ -302,13 +321,15 @@ def emergency_monitor(request):
             row = ongs.setdefault(offer.ong_id, {"ong": offer.ong, "offers": [], "finished": True})
             row["offers"].append(offer)
             row["finished"] = row["finished"] and offer.finished_at is not None
+        # Process variable set by the "Registrar Compromiso Nacional" connector.
+        code = str(read_case_variable(emergency, "codigo_compromiso") or "")
         rows.append(
             {
                 "emergency": emergency,
                 "ongs": list(ongs.values()),
                 "finished_count": sum(r["finished"] for r in ongs.values()),
-                # Process variable set by the "Registrar Compromiso Nacional" connector.
-                "commit_code": read_case_variable(emergency, "codigo_compromiso"),
+                "commit_label": commit_label(code),
+                "no_stock": code == "409",
             }
         )
     return render(request, "emergencies/monitor.html", {"rows": rows})

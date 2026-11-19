@@ -14,8 +14,8 @@
           <a href="{{ e.get_absolute_url }}" class="card-title underline-offset-2 hover:underline break-words">{{ e.zone }} - {{ e.municipality.name }}</a>
           <p class="text-xs text-slate-500">
             {{ row.finished_count }} de {{ row.ongs|length }} ONGs finalizaron
-            {% if row.commit_code %}
-              - Compromiso nacional: HTTP {{ row.commit_code }}
+            {% if row.commit_label %}
+              - {{ row.commit_label }}
             {% endif %}
           </p>
         </div>
@@ -29,8 +29,8 @@
           {% endif %}
         </div>
       </div>
-      {% if row.commit_code == '409' %}
-        <p class="px-4 py-2 text-sm bg-red-50 text-red-700">El Sistema Nacional rechazo el compromiso por falta de stock. Revisar el caso en Bonita.</p>
+      {% if row.no_stock %}
+        <p class="px-4 py-2 text-sm bg-red-50 text-red-700">El Sistema Nacional no pudo reservar los recursos por falta de stock. Coordina con las ONGs como seguir.</p>
       {% endif %}
       <ul class="text-sm divide-y divide-slate-100">
         {% for ong_row in row.ongs %}

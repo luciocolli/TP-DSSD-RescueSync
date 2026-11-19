@@ -44,7 +44,7 @@
     </div>
     {% if offer.validation_reasons %}
       <ul class="list-disc pl-5 text-slate-500">
-        {% for reason in offer.validation_reasons %}<li>{{ reason }}</li>{% endfor %}
+        {% for reason in offer.validation_reasons_display %}<li>{{ reason }}</li>{% endfor %}
       </ul>
     {% endif %}
   {% endif %}

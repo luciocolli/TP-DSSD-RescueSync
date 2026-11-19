@@ -1,4 +1,4 @@
-<h3 class="card-title">8.2 Tiempo promedio por etapa (Bonita)</h3>
+<h3 class="card-title">8.2 Tiempo promedio por etapa</h3>
 {% if stage_times and stage_times.stages %}
   <p class="text-sm text-slate-500 mb-3">
     {{ stage_times.cases }} casos.
@@ -28,7 +28,7 @@
     })();
   </script>
 {% elif stage_times %}
-  <p class="empty-state">Bonita todavia no archivo etapas de los casos.</p>
+  <p class="empty-state">Todavia no hay etapas finalizadas.</p>
 {% else %}
-  <p class="empty-state">Bonita no esta disponible o no hay casos iniciados.</p>
+  <p class="empty-state">No hay informacion del proceso disponible en este momento.</p>
 {% endif %}

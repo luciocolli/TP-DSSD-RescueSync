@@ -121,9 +121,9 @@ casos abiertos viejos en el portal de Bonita. Despues: esperar la ventana, adjud
 5. Bonita valida en la API nacional y reenvia la respuesta a `POST /api/emergencies/<id>/validation/`: las ofertas quedan validadas (principal o apoyo) o rechazadas, y la emergencia pasa a "esperando decision del coordinador" (lotes sin cubrir) o a "esperando adjudicacion".
 6. Si faltan lotes: `coordinador.regional` -> detalle de la emergencia -> "Decidir curso de accion" (reformular lotes, que borra los lotes y sus ofertas y vuelve a cargar lotes desde cero, o continuar con cobertura parcial). La opcion "reabrir la convocatoria" esta oculta en el formulario.
 7. `operador.municipal` -> detalle de la emergencia -> "Adjudicar ofertas": elige entre las validadas, al menos una por lote. En el listado de emergencias, las que esperan su adjudicacion aparecen con la etiqueta "Pendiente: adjudicar ofertas" (el listado se actualiza solo cada 15 segundos). Las elegidas quedan adjudicadas, las demas rechazadas, y cada ONG recibe la notificacion (menu "Notificaciones").
-8. `coordinador.regional` -> "Iniciar ejecucion" (o desde "Monitoreo"), que muestra por ONG si ya termino y el resultado del compromiso nacional.
+8. `coordinador.regional` -> "Iniciar ejecucion" (o desde "Monitoreo"), que muestra por ONG si ya termino y si el Sistema Nacional reservo los recursos ("Recursos reservados en el Sistema Nacional" o el aviso de falta de stock).
 9. Cada representante abre su oferta adjudicada -> "Marcar actividades finalizadas". Cuando terminan todas las ONGs la emergencia se cierra y Bonita libera los recursos.
-10. Login como `auditor.directivo` -> dashboard con las 4 metricas del informe (graficos interactivos, exportacion CSV/JSON) y `/bonita/cases/`.
+10. Login como `auditor.directivo` -> dashboard con las 4 metricas del informe (graficos interactivos, exportacion CSV/JSON) y "Seguimiento" (`/bonita/cases/`).
 
 Los datos del seed tienen casos de Bonita que no avanzaron junto con ellos: para probar con Bonita las tareas posteriores al temporizador, crear una emergencia nueva. La prueba de punta a punta esta en `docs/Configuracion-Bonita.md`, seccion 12.
 
@@ -221,7 +221,7 @@ Los parciales HTMX (`/offers/lots/`, `/offers/other/`, `/geo/localities/`) solo 
 | `/offers/notifications/` | GET | representante ONG | notificaciones de adjudicacion de su ONG |
 | `/organizations/`, `/organizations/<id>/` | GET | los 4 roles | ONGs, certificaciones e inventario |
 | `/organizations/inventory/` (`new/`, `<id>/edit/`, `<id>/delete/`) | GET/POST | representante ONG | inventario de su ONG |
-| `/bonita/cases/` | GET | coordinador, auditor | casos Bonita (`ProcessInstance`) |
+| `/bonita/cases/` | GET | coordinador, auditor | pantalla "Seguimiento": estado del proceso de cada emergencia (`ProcessInstance`), sin el detalle tecnico de errores |
 | `/geo/localities/?province=<id>` | GET | autenticado | parcial HTMX de localidades |
 | `/api/auth/token/` | POST | publico | token DRF |
 | `/api/emergencies/` | GET (solo lectura) | operador (su municipio), coordinador, auditor | emergencias con lotes |

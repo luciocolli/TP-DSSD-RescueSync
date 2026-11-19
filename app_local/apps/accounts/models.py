@@ -30,7 +30,7 @@ class User(AbstractUser):
     role = models.CharField(
         max_length=32,
         choices=ROLE_CHOICES,
-        help_text="Rol RBAC del usuario. Determina menus y permisos.",
+        help_text="Rol del usuario. Determina los menus y permisos.",
     )
     municipality = models.ForeignKey(
         Municipality,

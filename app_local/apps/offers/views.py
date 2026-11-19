@@ -12,7 +12,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import htmx_only, role_required
-from apps.bonita.services import TASK_FINISH, bonita_credentials, complete_task
+from apps.bonita.services import (
+    PROCESS_WARNING,
+    TASK_FINISH,
+    bonita_credentials,
+    complete_task,
+)
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
 
 from .forms import OfferForm
@@ -199,7 +204,7 @@ def finish_activities(request, emergency_id: int):
         messages.success(request, "Actividades finalizadas. Faltan otras ONGs de la emergencia.")
     else:
         if not ok:
-            messages.warning(request, "Bonita no confirmo la tarea; revisar Casos Bonita.")
+            messages.warning(request, PROCESS_WARNING)
         messages.success(request, "Todas las ONGs finalizaron: la emergencia se cerro.")
     return redirect("offers:list")
 

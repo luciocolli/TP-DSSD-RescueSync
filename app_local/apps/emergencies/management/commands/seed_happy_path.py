@@ -142,7 +142,7 @@ class Command(BaseCommand):
             f"  1. Esperar {emergency.convocatoria_window_minutes} min: la emergencia pasa a "
             "'Esperando adjudicacion' con las 4 ofertas validadas.\n"
             "  2. operador.municipal -> Adjudicar ofertas (una por lote).\n"
-            "  3. coordinador.regional -> Iniciar ejecucion (Monitoreo muestra HTTP 201).\n"
+            "  3. coordinador.regional -> Iniciar ejecucion (Monitoreo muestra los recursos reservados).\n"
             "  4. representante.caritas, representante.ong y representante.msf -> "
             "Marcar actividades finalizadas. La ultima cierra la emergencia y libera el stock."
         )

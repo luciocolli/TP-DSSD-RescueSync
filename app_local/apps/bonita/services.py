@@ -136,6 +136,11 @@ TASK_ADJUDICATE = "Seleccionar y Adjudicar Ofertas"
 TASK_MONITOR = "Monitorear tareas"
 TASK_FINISH = "Recibe notificacion y marca actividades finalizadas"
 
+# Shown to the user when a Bonita call fails; the technical detail goes to the log only.
+PROCESS_WARNING = (
+    "Se guardo el cambio, pero hubo un problema al avanzar el proceso. Avisa al administrador."
+)
+
 
 def bonita_credentials(request) -> dict:
     """Bonita credentials the login stored in the session (empty: settings defaults)."""
