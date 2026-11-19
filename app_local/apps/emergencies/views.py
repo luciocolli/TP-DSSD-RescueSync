@@ -159,7 +159,7 @@ def emergency_decide(request, pk: int):
             ok = complete_task(emergency, TASK_DECIDE, {"inputDecision": decision}, **creds)
             if decision == "coberturaParcial":
                 emergency.status = EmergencyStatus.AWAITING_ADJUDICATION
-            else:
+            elif decision == "reabrir":
                 # A new offer window: the offers are editable again and get validated anew.
                 Offer.objects.filter(
                     lot__emergency=emergency,
@@ -170,11 +170,11 @@ def emergency_decide(request, pk: int):
                     quantity_enabled=None,
                     validation_reasons=[],
                 )
-                emergency.status = (
-                    EmergencyStatus.LOTS_PUBLISHED
-                    if decision == "reabrir"
-                    else EmergencyStatus.REGISTERED
-                )
+                emergency.status = EmergencyStatus.LOTS_PUBLISHED
+            else:
+                # Reformulating starts from zero: the lots and their offers (cascade) are deleted.
+                emergency.lots.all().delete()
+                emergency.status = EmergencyStatus.REGISTERED
             emergency.save(update_fields=["status", "updated_at"])
             if decision == "reabrir" and ok:
                 # Bonita is back at the lot breakdown task: publish the same lots again.
@@ -189,7 +189,12 @@ def emergency_decide(request, pk: int):
     return render(
         request,
         "emergencies/decide.html",
-        {"emergency": emergency, "lots": lots, "decisions": DECISIONS},
+        # "reabrir" is hidden from the form but still accepted on POST.
+        {
+            "emergency": emergency,
+            "lots": lots,
+            "decisions": {k: v for k, v in DECISIONS.items() if k != "reabrir"},
+        },
     )
 
 

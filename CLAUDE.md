@@ -115,7 +115,7 @@ Bonita owns the process flow and the offer-window timer. Django owns forms and d
 
 ### Domain state
 
-- Emergency statuses run `registered -> lots_published -> awaiting_validation -> (awaiting_decision ->) awaiting_adjudication -> adjudicated -> executing -> closed`. From `awaiting_decision` the coordinator can also go back to `lots_published` (reabrir) or `registered` (reformular); both reset validated/rejected offers to `submitted`.
+- Emergency statuses run `registered -> lots_published -> awaiting_validation -> (awaiting_decision ->) awaiting_adjudication -> adjudicated -> executing -> closed`. From `awaiting_decision` the coordinator can also go back to `registered` (reformular), which deletes the lots and their offers so new lots start from zero. `reabrir` (back to `lots_published`, validated/rejected offers reset to `submitted`) is still accepted on POST but hidden from the decide form.
 - There is no state machine. Transitions are coded in views and services:
   - `emergencies/views.py` `lot_create` sets `lots_published`.
   - The GET callback sets `awaiting_validation`; the validation callback sets `awaiting_decision` or `awaiting_adjudication` and offers to `validated`/`rejected`.

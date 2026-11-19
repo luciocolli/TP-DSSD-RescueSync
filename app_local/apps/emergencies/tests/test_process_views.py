@@ -97,7 +97,7 @@ def test_decide_reopen_publishes_again_and_resets_offers(
 def test_decide_reformulate_sends_coordinator_to_lots(
     client_as, coordinador, validated, complete_task
 ):
-    emergency, _, _ = validated
+    emergency, offer, _ = validated
     _set_status(emergency, EmergencyStatus.AWAITING_DECISION)
     response = client_as(coordinador).post(
         reverse("emergencies:decide", args=[emergency.pk]), {"decision": "reformular"}
@@ -106,6 +106,17 @@ def test_decide_reformulate_sends_coordinator_to_lots(
     assert emergency.status == EmergencyStatus.REGISTERED
     assert response.url == reverse("emergencies:lot_create", args=[emergency.pk])
     assert complete_task.call_count == 1
+    assert not emergency.lots.exists()
+    assert not type(offer).objects.filter(pk=offer.pk).exists()
+
+
+def test_decide_form_hides_reopen(client_as, coordinador, validated):
+    emergency, _, _ = validated
+    _set_status(emergency, EmergencyStatus.AWAITING_DECISION)
+    response = client_as(coordinador).get(reverse("emergencies:decide", args=[emergency.pk]))
+    assert response.status_code == 200
+    assert 'value="reabrir"' not in response.content.decode()
+    assert 'value="reformular"' in response.content.decode()
 
 
 def test_decide_rejects_unknown_decision(client_as, coordinador, validated, complete_task):
