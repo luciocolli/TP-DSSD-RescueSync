@@ -138,6 +138,7 @@ flowchart LR
         CU12((CU12 Liberar recursos))
         CU13((CU13 Consultar indicadores))
         CU14((CU14 Registrar ONG en el Sistema Nacional))
+        CU15((CU15 Gestionar inventario))
     end
 
     OP --- CU01
@@ -151,6 +152,7 @@ flowchart LR
     ONG --- CU05
     ONG --- CU11
     ONG --- CU14
+    ONG --- CU15
     AU --- CU13
     BON --- CU06
     CU06 --- NAC
@@ -168,17 +170,18 @@ flowchart LR
 | CU01 | Registrar emergencia | Operador Municipal | Carga tipo de desastre, gravedad, zona, descripción y duración de la convocatoria. Se inicia el proceso en Bonita. |
 | CU02 | Desglosar en lotes y publicar | Centro Coordinador | Divide la emergencia en lotes de necesidades cuantificados y publica la convocatoria. |
 | CU03 | Cargar oferta de ayuda | Representante de ONG | Ofrece una cantidad de un recurso para un lote, total o parcial. |
-| CU04 | Modificar oferta | Representante de ONG | Actualiza su oferta dentro de la ventana. Cada cambio genera una nueva versión. |
+| CU04 | Modificar oferta | Representante de ONG | Actualiza su oferta dentro de la ventana. Cada cambio genera una nueva versión. Mientras la ventana siga abierta también puede retirarla, y el retiro queda como una versión más. |
 | CU05 | Ver ofertas de otras ONGs | Representante de ONG | Consulta en solo lectura lo que ofrecen las otras ONGs en la misma emergencia (consorcio). |
-| CU06 | Cerrar convocatoria y validar ofertas | Bonita (temporizador) | Al vencer el plazo, se reúnen las ofertas y el Sistema Nacional las evalúa por nivel de competencia. |
-| CU07 | Decidir curso de acción | Centro Coordinador | Ante cobertura insuficiente, elige reformular los lotes o continuar con cobertura parcial. |
-| CU08 | Adjudicar ofertas | Operador Municipal | Elige, entre las ofertas validadas, las que mejor cubren sus necesidades. Se notifica a las ONGs. |
+| CU06 | Cerrar convocatoria y validar ofertas | Bonita (temporizador) | Al vencer el plazo, Bonita pide las ofertas a la aplicación, que deja de aceptar cambios, y el Sistema Nacional las evalúa por nivel de competencia. Bonita le informa el resultado a la aplicación, que marca cada oferta como validada (principal o de apoyo) o rechazada, con sus motivos. |
+| CU07 | Decidir curso de acción | Centro Coordinador | Ante cobertura insuficiente, ve la cobertura de cada lote y elige reformular los lotes o continuar con cobertura parcial. |
+| CU08 | Adjudicar ofertas | Operador Municipal | Elige, entre las ofertas validadas, las que mejor cubren sus necesidades. Cada ONG recibe en la aplicación una notificación que indica si su oferta fue seleccionada. Si el Sistema Nacional no puede reservar los recursos, el operador vuelve a adjudicar viendo qué faltó. |
 | CU09 | Comprometer recursos | Sistema Nacional | Reserva el stock de las ofertas adjudicadas para que no se use en otra emergencia. |
-| CU10 | Monitorear ejecución | Centro Coordinador | Sigue el avance del despliegue de las ONGs adjudicadas. |
-| CU11 | Marcar actividades finalizadas | Representante de ONG | Informa que su ONG terminó su trabajo en la emergencia. |
+| CU10 | Monitorear ejecución | Centro Coordinador | Inicia la ejecución y sigue, por ONG, el avance del despliegue y el resultado del compromiso nacional. |
+| CU11 | Marcar actividades finalizadas | Representante de ONG | Informa que su ONG terminó su trabajo en la emergencia. Cuando terminan todas las ONGs adjudicadas, la emergencia se cierra y se liberan los recursos. |
 | CU12 | Liberar recursos | Sistema Nacional | Devuelve el stock comprometido para que quede disponible en otras emergencias. |
-| CU13 | Consultar indicadores | Auditor / Directivo, Coordinador | Revisa el dashboard con las métricas del proceso (sección 8). |
+| CU13 | Consultar indicadores | Auditor / Directivo, Coordinador | Revisa el dashboard con las métricas del proceso (sección 8) en gráficos interactivos y exporta los datos en CSV o JSON. |
 | CU14 | Registrar ONG en el Sistema Nacional | Representante de ONG | Da de alta su ONG con certificaciones y stock. Queda pendiente hasta que un administrador nacional la habilita. |
+| CU15 | Gestionar inventario | Representante de ONG | Da de alta, edita y elimina los recursos disponibles de su ONG. Es la base de la métrica 8.4. |
 
 
 ## 4. Arquitectura final
@@ -290,20 +293,84 @@ El diagrama del proceso, exportado desde Bonita Studio, se entrega aparte. El pr
    así, el proceso pasa al Operador. Si no, pasa al Coordinador, que decide entre revisar la información
    (vuelve al desglose de lotes y se abre una nueva convocatoria) o continuar con cobertura parcial.
 6. **Adjudicación y compromiso.** El Operador elige las ofertas validadas que mejor cubren sus
-   necesidades. Una tarea de servicio registra el compromiso en el Sistema Nacional, que reserva los
-   recursos.
+   necesidades. Una tarea de servicio pide un token nuevo y registra el compromiso en el Sistema
+   Nacional, que reserva los recursos con bloqueo de filas. La compuerta "Evaluar compromiso de los
+   recursos" revisa el código de respuesta: con 200 o 201 el proceso sigue a la ejecución; si no
+   (por ejemplo, 409 porque otra emergencia ya tomó ese stock), vuelve al Operador para que adjudique
+   de nuevo viendo qué faltó.
 7. **Ejecución y cierre.** El Coordinador monitorea el despliegue. Las ONGs reciben la notificación y,
    al terminar, marcan sus actividades como finalizadas. Una última tarea de servicio libera los recursos
    en el Sistema Nacional y el proceso termina.
 
-### 5.2 Parámetros, variables y conectores configurados
-Para permitir alternar entre entorno local y cloud sin modificar los conectores, se configuraron parámetros y variables de pool (urlAppLocal, tokenInterno, urlNacional, nacionalClientId, nacionalClientSecret, json_validacion y codigo_compromiso) y se actualizaron los conectores REST y contratos:
+### 5.2 Parámetros, variables, contratos y conectores
 
-1. **Solicitar Listado Consolidado de Ofertas (listadoOfertas)**: Conector REST hacia la aplicación web local para obtener las ofertas consolidadas al vencer el temporizador.
-2. **Validación Externa**: Incluye conector previo de autenticación (1_obtenerToken), envío de validación (2_enviarValidacion) con mapeo hacia json_validacion y cálculo de lotes_cubiertos, y conector de salida (3_informarValidacion).
-3. **Compuerta Evaluar Cobertura de Lotes**: Configurada con flujo por defecto hacia la decisión del coordinador cuando no se cubren los lotes.
-4. **Tarea humana Seleccionar y Adjudicar Ofertas**: Configurada con el contrato ofertasAdjudicadasInput y operación sobre payLoadOfertas.
-5. **Registrar Compromiso Nacional y Liberar Recursos**: Incorporan renovación previa de token JWT (0_obtenerToken), mapeo de codigo_compromiso al registrar el compromiso y envío de payload vacío {} al liberar recursos.
+Los conectores no tienen URLs ni credenciales fijas: usan parámetros del proceso, que se cargan en
+**Configurar > Local > Parámetros**. Para pasar de la API nacional local a la de Render solo se
+cambia `urlNacional` y se vuelve a desplegar.
+
+**Parámetros**
+
+| Parámetro | Uso |
+|---|---|
+| `urlAppLocal` | URL base de la aplicación web (`http://localhost:8000`). |
+| `tokenInterno` | Token compartido que la app exige en el header `X-Internal-Token`. Igual a `BONITA_API_TOKEN` de la app. |
+| `urlNacional` | URL base de la API del Sistema Nacional (Render). |
+| `nacionalClientId` / `nacionalClientSecret` | Credenciales del cliente de sistema `bonita` para pedir el JWT. |
+
+**Variables del proceso**
+
+| Variable | Tipo | Contenido |
+|---|---|---|
+| `emergencia_id` | Entero | Id de la emergencia en la app. Se inicializa con el contrato de instanciación. |
+| `duracion_minutos` | Entero | Duración de la convocatoria. Define el temporizador. |
+| `json_ofertas_consolidadas` | Texto | Ofertas que devuelve la app al vencer el temporizador. |
+| `nationalAccessToken` | Texto | JWT del Sistema Nacional. Se renueva antes de cada llamada porque vence a los 60 minutos. |
+| `json_validacion` | Texto | Respuesta de la validación nacional, que se reenvía a la app. |
+| `lotes_cubiertos` | Booleano | `all_lots_covered` de la validación. Decide la compuerta de cobertura. |
+| `opcionElegida` | Texto | Decisión del coordinador (`inputDecision`). |
+| `payLoadOfertas` | Texto | JSON de las ofertas adjudicadas que se comprometen. |
+| `json_compromiso` | Texto | Respuesta del compromiso nacional (incluye los faltantes ante un 409). |
+| `codigo_compromiso` | Entero | Código HTTP del compromiso. Decide la compuerta de compromiso. |
+
+**Contratos**
+
+| Dónde | Entrada | Efecto |
+|---|---|---|
+| Instanciación del proceso | `emergencia_id_input`, `duracion_minutos_input` (enteros) | Inicializan `emergencia_id` y `duracion_minutos`. |
+| Decidir Curso de Accion | `inputDecision` = `reabrir`, `reformular` o `coberturaParcial` | Se guarda en `opcionElegida`. |
+| Seleccionar y Adjudicar Ofertas | `ofertasAdjudicadasInput` (texto JSON) | Se guarda en `payLoadOfertas`. |
+
+**Temporizador.** "Temporizador Carga de Ofertas" es un evento de borde interrumpible sobre
+"Cargar Ofertas de Ayuda". Su duración en milisegundos es `duracion_minutos * 60 * 1000`
+(60 minutos si no viene el dato). Al vencer, el flujo sigue a "Solicitar Listado Consolidado de Ofertas".
+
+**Conectores REST**
+
+| Tarea | Conector | Momento | Llamada | Cuerpo | Salida |
+|---|---|---|---|---|---|
+| Solicitar Listado Consolidado de Ofertas | `listadoOfertas` | Entrada | `GET urlAppLocal/api/emergencies/{emergencia_id}/offers/` con `X-Internal-Token` | - | `json_ofertas_consolidadas` |
+| Validacion Externa | `1_obtenerToken` | Entrada | `POST urlNacional/api/auth/token/` (formulario) | `grant_type=client_credentials` + credenciales | `nationalAccessToken` |
+| Validacion Externa | `2_enviarValidacion` | Entrada | `POST urlNacional/api/validations/` con `Bearer` | `json_ofertas_consolidadas` | `json_validacion`, `lotes_cubiertos` |
+| Validacion Externa | `3_informarValidacion` | Salida | `POST urlAppLocal/api/emergencies/{emergencia_id}/validation/` con `X-Internal-Token` | `json_validacion` | - |
+| Registrar Compromiso Nacional | `0_obtenerToken` | Entrada | `POST urlNacional/api/auth/token/` | igual que `1_obtenerToken` | `nationalAccessToken` |
+| Registrar Compromiso Nacional | `registrarCompromiso` | Entrada | `POST urlNacional/api/emergencies/{emergencia_id}/commitments/` con `Bearer` | `payLoadOfertas` | `json_compromiso`, `codigo_compromiso` |
+| Registrar Compromiso Nacional | `informarCompromiso` | Salida | `POST urlAppLocal/api/emergencies/{emergencia_id}/commitment/` con `X-Internal-Token` | `{status_code, body}` armado con `codigo_compromiso` y `json_compromiso` | - |
+| Liberar Recursos | `0_obtenerToken` | Entrada | `POST urlNacional/api/auth/token/` | igual que `1_obtenerToken` | `nationalAccessToken` |
+| Liberar Recursos | `liberarRecursos` | Entrada | `POST urlNacional/api/emergencies/{emergencia_id}/release/` con `Bearer` | `{}` (libera toda la emergencia) | - |
+
+**Compuertas exclusivas**
+
+| Compuerta | Salida | Condición |
+|---|---|---|
+| Evaluar Cobertura de Lotes | Se cubren lotes -> Seleccionar y Adjudicar Ofertas | `lotes_cubiertos == true` |
+| Evaluar Cobertura de Lotes | No se cubren Lotes -> Decidir Curso de Accion | Flujo por defecto |
+| Decision que toma el coordinador. | Continuar con cobertura parcial -> Seleccionar y Adjudicar Ofertas | `opcionElegida == "coberturaParcial"` |
+| Decision que toma el coordinador. | Revisar Informacion -> Revisar informacion y desglosar en Lotes | Flujo por defecto (`reabrir` y `reformular`) |
+| Evaluar compromiso de los recursos | Se comprometieron los recursos -> Monitorear tareas | `codigo_compromiso == 200 \|\| codigo_compromiso == 201` |
+| Evaluar compromiso de los recursos | No se comprometieron los recursos -> Seleccionar y Adjudicar Ofertas | Flujo por defecto |
+
+Los flujos por defecto evitan que un valor nulo deje el caso trabado: si la validación o el
+compromiso fallan, el caso vuelve a una persona en lugar de quedar detenido.
 
 ---
 
@@ -311,7 +378,7 @@ Para permitir alternar entre entorno local y cloud sin modificar los conectores,
 
 La solución expone dos grupos de servicios web. El principal es la **API del Sistema Nacional**,
 desplegada en la PaaS Render como contenedor Docker y documentada con Swagger (`<BASE_URL>/api/docs/`).
-El segundo es un **servicio interno de la aplicación web** que Bonita consume al cerrar la convocatoria.
+El segundo son tres **servicios internos de la aplicación web** que Bonita consume al cerrar la convocatoria, al terminar la validación y al registrar el compromiso.
 Todos intercambian JSON, salvo el pedido de token, que usa el formato de formulario de OAuth2.
 
 ### 6.1 API del Sistema Nacional (Render)
@@ -333,11 +400,13 @@ Los servicios de catálogo requieren un JWT válido. Validar, comprometer y libe
 el token sea de un cliente de sistema. Los servicios públicos (token, login y registro) tienen límite
 de pedidos por minuto u hora.
 
-### 6.2 Servicio interno de la aplicación web
+### 6.2 Servicios internos de la aplicación web
 
 | Servicio | Método y ruta | Entradas | Salidas | Funcionalidad |
 |---|---|---|---|---|
-| Listado consolidado de ofertas | `GET /api/emergencies/{id}/offers/` | Id de emergencia, header `X-Internal-Token`, filtro opcional por estado de oferta | Emergencia (id, estado, gravedad), sus lotes y sus ofertas (lote, recurso, ONG y CUIT, cantidad, versión, estado) | Lo llama Bonita cuando vence el temporizador. Devuelve las ofertas vigentes y cierra la convocatoria. Su respuesta es el cuerpo que Bonita envía a la validación y al compromiso. |
+| Listado consolidado de ofertas | `GET /api/emergencies/{id}/offers/` | Id de emergencia, header `X-Internal-Token`, filtro opcional por estado de oferta | Emergencia (id, estado, gravedad), sus lotes y sus ofertas (lote, recurso, ONG y CUIT, cantidad, versión, estado) | Lo llama Bonita cuando vence el temporizador. Devuelve las ofertas vigentes y cierra la convocatoria. Su respuesta es el cuerpo que Bonita envía a la validación. Al adjudicar, la aplicación le pasa a Bonita el mismo formato con solo las ofertas adjudicadas, que es lo que se compromete. |
+| Resultado de la validación | `POST /api/emergencies/{id}/validation/` | Respuesta de la validación nacional, header `X-Internal-Token` | Estado de la emergencia y cantidad de ofertas actualizadas | Lo llama Bonita al terminar la validación externa. Marca cada oferta como validada (principal o de apoyo) o rechazada y deja la emergencia esperando la decisión del coordinador o la adjudicación, según `all_lots_covered`. Es idempotente. |
+| Resultado del compromiso | `POST /api/emergencies/{id}/commitment/` | `status_code` y `body` de la respuesta del Sistema Nacional, header `X-Internal-Token` | Id y estado de la emergencia | Lo llama Bonita al terminar "Registrar Compromiso Nacional". Con 200 o 201 la emergencia sigue adjudicada. Con otro código vuelve a esperar la adjudicación: las ofertas habilitadas se pueden elegir de nuevo, se guardan los faltantes de stock y se avisa a las ONGs que su adjudicación quedó sin efecto. Solo aplica a emergencias adjudicadas. |
 
 ---
 
@@ -368,14 +437,18 @@ sequenceDiagram
     NAC-->>BON: access_token
     BON->>NAC: POST /api/validations/ (Bearer)
     NAC-->>BON: perfiles por oferta, all_lots_covered
+    BON->>APP: POST /api/emergencies/id/validation/ (X-Internal-Token)
     alt lotes no cubiertos
         BON->>CO: tarea "Decidir Curso de Accion"
         CO-->>BON: reformular lotes o cobertura parcial
     end
-    BON->>OP: tarea "Seleccionar y Adjudicar Ofertas"
-    OP-->>BON: ofertas adjudicadas
-    BON->>NAC: POST /api/emergencies/id/commitments/ (FOR UPDATE)
-    NAC-->>BON: 201 compromisos o 409 faltantes
+    loop hasta reservar los recursos
+        BON->>OP: tarea "Seleccionar y Adjudicar Ofertas"
+        OP-->>BON: ofertas adjudicadas (ofertasAdjudicadasInput)
+        BON->>NAC: POST /api/auth/token/ y POST /api/emergencies/id/commitments/ (FOR UPDATE)
+        NAC-->>BON: 201 compromisos o 409 faltantes
+        BON->>APP: POST /api/emergencies/id/commitment/ (X-Internal-Token)
+    end
     BON->>CO: tarea "Monitorear tareas"
     BON->>ONG: tarea "Recibe notificacion y marca actividades finalizadas"
     BON->>NAC: POST /api/emergencies/id/release/
