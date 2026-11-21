@@ -32,3 +32,50 @@
 {% else %}
   <p class="empty-state">No hay informacion del proceso disponible en este momento.</p>
 {% endif %}
+
+{# 8.5 comes from the same data: swapped out of band into its own card on the dashboard. #}
+<div id="metric-rework" hx-swap-oob="innerHTML">
+  <h3 class="card-title">8.5 Tasa de reprocesos del proceso</h3>
+  {% if rework and rework.total %}
+    <p class="text-sm text-slate-500 mb-3">
+      {{ rework.direct }} de {{ rework.total }} emergencias adjudicadas siguieron el camino directo:
+      <span class="font-medium text-slate-900">{{ rework.direct_pct }}%</span>.
+      Con decision del coordinador: {{ rework.decision_pct }}%.
+      Readjudicadas por falta de stock: {{ rework.readjudicated_pct }}%.
+    </p>
+    <div class="h-64"><canvas id="chart-rework" aria-label="Reprocesos por gravedad"></canvas></div>
+  {% elif rework %}
+    <p class="empty-state">Todavia no hay emergencias adjudicadas para medir.</p>
+  {% else %}
+    <p class="empty-state">No hay informacion del proceso disponible en este momento.</p>
+  {% endif %}
+</div>
+{% if rework and rework.total %}
+  {{ rework.by_severity|json_script:"rework-data" }}
+  <script>
+    (() => {
+      const rows = JSON.parse(document.getElementById("rework-data").textContent);
+      const el = document.getElementById("chart-rework");
+      if (!window.Chart || !el) return;
+      const series = [
+        ["direct_pct", "Camino directo", "#16a34a"],
+        ["decision_pct", "Con decision del coordinador", "#d97706"],
+        ["readjudicated_pct", "Readjudicadas", "#dc2626"],
+      ];
+      new Chart(el, {
+        type: "bar",
+        data: {
+          labels: rows.map((r) => r.label),
+          datasets: series.map(([key, label, color]) => ({
+            label, data: rows.map((r) => r[key]), backgroundColor: color,
+          })),
+        },
+        options: {
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + "%" } } },
+          plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { afterLabel: (c) => rows[c.dataIndex].total + " emergencias" } } },
+        },
+      });
+    })();
+  </script>
+{% endif %}

@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.decorators import role_required
 from apps.emergencies.models import Emergency, EmergencyStatus
+from apps.offers.consortium import expire_pending
 from apps.offers.models import Assignment, OfferStatus
 
 from .models import ProcessInstance
@@ -78,6 +79,7 @@ class OffersByEmergencyView(APIView):
         if emergency.status == EmergencyStatus.LOTS_PUBLISHED:
             emergency.status = EmergencyStatus.AWAITING_VALIDATION
             emergency.save(update_fields=["status"])
+            expire_pending(emergency)
 
         return Response(consolidated_payload(emergency, offer_status))
 
@@ -154,7 +156,6 @@ class ValidationResultView(APIView):
         return Response(
             {"emergency_id": emergency.id, "status": emergency.status, "updated_offers": updated}
         )
-
 
 
 class CommitmentResultSerializer(serializers.Serializer):

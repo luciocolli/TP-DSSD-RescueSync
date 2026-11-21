@@ -80,13 +80,59 @@ class Offer(models.Model):
 
         return [translate_reason(r) for r in self.validation_reasons]
 
+    @property
+    def accepted_partners(self) -> list:
+        """ONGs that accepted to join this offer (uses the partners prefetch when present)."""
+        return [p.ong for p in self.partners.all() if p.status == PartnerStatus.ACCEPTED]
+
     def snapshot(self) -> dict:
         return {
             "quantity_committed": self.quantity_committed,
             "notes": self.notes,
             "status": self.status,
             "version": self.version,
+            "partners": (
+                [
+                    {"ong": p.ong.name, "status": p.status}
+                    for p in self.partners.select_related("ong").order_by("ong__name")
+                ]
+                if self.pk
+                else []
+            ),
         }
+
+
+class PartnerStatus(models.TextChoices):
+    PENDING = "pending", "Pendiente"
+    ACCEPTED = "accepted", "Aceptada"
+    REJECTED = "rejected", "Rechazada"
+    EXPIRED = "expired", "Vencida"
+
+
+class OfferPartner(models.Model):
+    """Explicit consortium: an ONG the offer owner invites to provide the offer with it.
+
+    Only accepted partners reach the national API; pending ones expire when the window closes.
+    """
+
+    offer = models.ForeignKey(Offer, on_delete=models.CASCADE, related_name="partners")
+    ong = models.ForeignKey(
+        "organizations.ONG", on_delete=models.CASCADE, related_name="offer_invitations"
+    )
+    status = models.CharField(
+        "Estado", max_length=16, choices=PartnerStatus.choices, default=PartnerStatus.PENDING
+    )
+    invited_at = models.DateTimeField("Invitada", auto_now_add=True)
+    responded_at = models.DateTimeField("Respondida", null=True, blank=True)
+
+    class Meta:
+        ordering = ["ong__name"]
+        unique_together = [("offer", "ong")]
+        verbose_name = "ONG asociada"
+        verbose_name_plural = "ONGs asociadas"
+
+    def __str__(self) -> str:
+        return f"{self.ong} en oferta #{self.offer_id} ({self.get_status_display()})"
 
 
 class OfferVersion(models.Model):
@@ -111,6 +157,12 @@ class OfferVersion(models.Model):
     def __str__(self) -> str:
         return f"Offer #{self.offer_id} v{self.version_number}"
 
+    @property
+    def status_display(self) -> str:
+        """Spanish label of the status stored in the snapshot (the snapshot keeps the slug)."""
+        status = self.snapshot.get("status", "")
+        return OfferStatus(status).label if status in OfferStatus.values else status
+
 
 class Notification(models.Model):
     """In-app notice to an ONG, e.g. whether its offers were selected at adjudication."""
@@ -121,8 +173,13 @@ class Notification(models.Model):
     emergency = models.ForeignKey(
         "emergencies.Emergency", on_delete=models.CASCADE, related_name="notifications"
     )
+    # Set on consortium notices so they link to the offer detail.
+    offer = models.ForeignKey(
+        Offer, on_delete=models.CASCADE, null=True, blank=True, related_name="notifications"
+    )
     message = models.CharField(max_length=255)
-    selected = models.BooleanField(default=False)
+    # True or False on adjudication results; None on other notices (new call, voided award).
+    selected = models.BooleanField(default=False, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True, blank=True)
 

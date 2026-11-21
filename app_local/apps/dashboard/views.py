@@ -79,10 +79,11 @@ def dashboard_home(request):
 @htmx_only
 @role_required("auditor", "centro_coordinador", "representante_ong")
 def stage_times(request):
-    """HTMX partial: metric 8.2 from the Bonita API, loaded after the page so it never blocks."""
-    return render(
-        request, "dashboard/_stage_times.html", {"stage_times": metrics.bonita_stage_times()}
-    )
+    """HTMX partial: metrics 8.2 and 8.5 (8.5 swapped out of band into its own card).
+
+    Loaded after the page so the Bonita API never blocks it.
+    """
+    return render(request, "dashboard/_stage_times.html", metrics.process_metrics())
 
 
 def _snapshot() -> dict:
@@ -91,7 +92,7 @@ def _snapshot() -> dict:
         "coverage": metrics.coverage(),
         "consortium": metrics.consortium(),
         "utilization": metrics.utilization(),
-        "stage_times": metrics.bonita_stage_times(),
+        **metrics.process_metrics(),
     }
 
 
@@ -124,6 +125,27 @@ def _csv_rows(snapshot: dict):
         ]
     mobilized = snapshot["utilization"]["mobilized_this_month"]
     yield ["8.4 uso de recursos", "mes", "unidades adjudicadas en el mes", mobilized, "", ""]
+    rework = snapshot["rework"]
+    if rework:
+        scopes = [("total", {"label": "Todas", **rework})]
+        scopes += [("severity", r) for r in rework["by_severity"]]
+        for dimension, r in scopes:
+            for key, label in REWORK_KINDS:
+                yield [
+                    "8.5 reprocesos",
+                    dimension,
+                    f"{r['label']} - {label}",
+                    r[key],
+                    r["total"],
+                    r[f"{key}_pct"],
+                ]
+
+
+REWORK_KINDS = (
+    ("direct", "camino directo"),
+    ("decision", "con decision del coordinador"),
+    ("readjudicated", "readjudicadas"),
+)
 
 
 @role_required("auditor", "centro_coordinador")

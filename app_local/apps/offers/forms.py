@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from apps.accounts.forms import StyledMixin
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
+from apps.organizations.models import ONG
 
 from .models import Offer
 
@@ -23,6 +24,12 @@ class OfferForm(StyledMixin, forms.ModelForm):
         empty_label="Selecciona una emergencia",
         error_messages={"invalid_choice": "La emergencia ya no recibe ofertas."},
     )
+    partners = forms.ModelMultipleChoiceField(
+        queryset=ONG.objects.none(),
+        required=False,
+        label="ONGs asociadas (consorcio)",
+        help_text="Cada ONG elegida recibe una invitacion y tiene que aceptarla antes del cierre.",
+    )
 
     class Meta:
         model = Offer
@@ -39,6 +46,13 @@ class OfferForm(StyledMixin, forms.ModelForm):
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = user
+        self.fields["partners"].queryset = (
+            ONG.objects.filter(is_active=True).exclude(pk=user.ong_id).order_by("name")
+        )
+        if self.instance.pk:
+            self.fields["partners"].initial = list(
+                self.instance.partners.values_list("ong_id", flat=True)
+            )
         emergency_field = self.fields["emergency"]
         emergency_field.widget.attrs.update(
             {

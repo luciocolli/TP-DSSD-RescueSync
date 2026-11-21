@@ -28,4 +28,26 @@
     <p class="empty-state">Sin ofertas.</p>
   {% endfor %}
 </div>
+
+{% if is_representante_ong %}
+  <h2 class="card-title mt-8 mb-3">Invitaciones a consorcios</h2>
+  <div class="card divide-y divide-slate-100 overflow-hidden">
+    {% for i in invitations %}
+      <div class="list-row">
+        <a href="{% url 'offers:detail' i.offer_id %}" class="min-w-0">
+          <div class="font-medium text-slate-900 break-words">{{ i.offer.ong.name }} - oferta #{{ i.offer_id }}</div>
+          <div class="text-sm text-slate-500 break-words">
+            {{ i.offer.lot.get_resource_type_display }} x{{ i.offer.quantity_committed }} - {{ i.offer.lot.emergency.zone }}
+          </div>
+        </a>
+        <div class="shrink-0 flex flex-wrap items-center justify-end gap-2">
+          {% include "_status_badge.html" with status=i.status label=i.get_status_display %}
+          {% if i.can_respond %}{% include "offers/_invitation_actions.html" with invitation=i %}{% endif %}
+        </div>
+      </div>
+    {% empty %}
+      <p class="empty-state">Ninguna ONG te invito a sumarte a sus ofertas.</p>
+    {% endfor %}
+  </div>
+{% endif %}
 {% endblock %}

@@ -14,6 +14,7 @@
         {% include "_form_field.html" with field=form.lot %}
         {% include "_form_field.html" with field=form.quantity_committed %}
         {% include "_form_field.html" with field=form.notes %}
+        {% include "_form_field.html" with field=form.partners wide=True %}
       </div>
       <div class="form-actions">
         <a href="{% url 'offers:list' %}" class="btn btn-secondary">Cancelar</a>

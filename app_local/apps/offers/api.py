@@ -62,6 +62,8 @@ class ConsolidatedOfferSerializer(serializers.ModelSerializer):
     ong_name = serializers.CharField(source="ong.name", default=None, read_only=True)
     resource_type = serializers.CharField(source="lot.resource_type", read_only=True)
     ong_tax_id = serializers.CharField(source="ong.tax_id", read_only=True)
+    # Explicit consortium: only partners that accepted before the window closed.
+    partner_tax_ids = serializers.SerializerMethodField()
 
     class Meta:
         model = Offer
@@ -72,7 +74,11 @@ class ConsolidatedOfferSerializer(serializers.ModelSerializer):
             "ong_id",
             "ong_name",
             "ong_tax_id",
+            "partner_tax_ids",
             "quantity_committed",
             "version",
             "status",
         )
+
+    def get_partner_tax_ids(self, offer) -> list[str]:
+        return sorted(ong.tax_id for ong in offer.accepted_partners)

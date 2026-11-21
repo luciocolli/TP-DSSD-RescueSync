@@ -1,7 +1,7 @@
 """Metrics of section 8 of the final report.
 
-8.1, 8.3 and 8.4 come from the local database. 8.2 combines the local cases with the
-archived flow nodes that the Bonita API returns.
+8.1, 8.3 and 8.4 come from the local database. 8.2 and 8.5 combine the local cases with the
+archived flow nodes that the Bonita API returns (fetched once for both).
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import datetime as dt
 from collections import defaultdict
 from statistics import mean
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Sum
 from django.utils import timezone
 
 from apps.emergencies.models import (
@@ -20,7 +20,7 @@ from apps.emergencies.models import (
     Lot,
     Severity,
 )
-from apps.offers.models import Offer, OfferStatus
+from apps.offers.models import Offer, OfferPartner, OfferStatus, PartnerStatus
 from apps.organizations.models import InventoryItem
 
 RESOURCE_LABELS = dict(Lot.RESOURCE_CHOICES)
@@ -105,16 +105,26 @@ def coverage() -> dict:
 
 
 def consortium() -> dict:
-    """8.3: adjudicated emergencies served by 2+ ONGs, and each ONG's share of the units."""
-    emergencies = Emergency.objects.filter(status__in=ADJUDICATED_STATUSES).annotate(
-        ong_count=Count(
-            "lots__offers__ong",
-            filter=Q(lots__offers__status=OfferStatus.ADJUDICATED),
-            distinct=True,
-        )
-    )
-    total = emergencies.count()
-    multi = emergencies.filter(ong_count__gte=2).count()
+    """8.3: adjudicated emergencies served by 2+ ONGs, and each ONG's share of the units.
+
+    The ONGs of an emergency are the owners of its adjudicated offers plus the partners that
+    accepted to join them (explicit consortium).
+    """
+    total = Emergency.objects.filter(status__in=ADJUDICATED_STATUSES).count()
+    participants: dict[int, set[int]] = defaultdict(set)
+    owners = Offer.objects.filter(
+        status=OfferStatus.ADJUDICATED, lot__emergency__status__in=ADJUDICATED_STATUSES
+    ).values_list("lot__emergency_id", "ong_id")
+    partners = OfferPartner.objects.filter(
+        status=PartnerStatus.ACCEPTED,
+        offer__status=OfferStatus.ADJUDICATED,
+        offer__lot__emergency__status__in=ADJUDICATED_STATUSES,
+    ).values_list("offer__lot__emergency_id", "ong_id")
+    for emergency_id, ong_id in [*owners, *partners]:
+        participants[emergency_id].add(ong_id)
+    multi = sum(1 for ongs in participants.values() if len(ongs) >= 2)
+    # shortcut: units count for the offer owner only; the national API decides the per-ONG
+    # split of a consortium offer and does not report it back. Upgrade if it ever does.
     shares = list(
         Offer.objects.filter(status=OfferStatus.ADJUDICATED)
         .values("ong__name")
@@ -135,6 +145,7 @@ def consortium() -> dict:
 
 def utilization() -> dict:
     """8.4: units adjudicated in open emergencies / inventory declared by the active ONGs."""
+    # shortcut: owner-based; the national API decides the per-ONG split of consortium offers.
     committed = {
         r["lot__resource_type"]: r["units"]
         for r in Offer.objects.filter(
@@ -227,22 +238,75 @@ def stage_times(nodes: list[dict], case_ids: set[str]) -> dict:
     }
 
 
-def local_case_ids() -> set[str]:
+DECISION_NODE = "Decidir Curso de Accion"
+ADJUDICATION_NODE = "Seleccionar y Adjudicar Ofertas"
+
+
+def _rework_summary(rows: list[tuple[str, bool, bool]]) -> dict:
+    total = len(rows)
+    decision = sum(d for _, d, _ in rows)
+    readjudicated = sum(r for _, _, r in rows)
+    direct = sum(not d and not r for _, d, r in rows)
+    return {
+        "total": total,
+        "direct": direct,
+        "direct_pct": _pct(direct, total),
+        "decision": decision,
+        "decision_pct": _pct(decision, total),
+        "readjudicated": readjudicated,
+        "readjudicated_pct": _pct(readjudicated, total),
+    }
+
+
+def rework(nodes: list[dict], case_severities: dict[str, str]) -> dict:
+    """8.5: share of adjudicated cases that went straight through or needed rework.
+
+    Only cases that reached "Seleccionar y Adjudicar Ofertas" count. A case needed a decision
+    when it has a "Decidir Curso de Accion" instance, and was re-adjudicated when it has two or
+    more adjudication instances (the national commitment failed and the gateway looped back).
+    One case can be both, so decision + re-adjudicated + direct may exceed 100 %. Instances are
+    keyed like stage_times: Bonita archives one row per state change of each instance.
+    """
+    instances: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))
+    for node in nodes:
+        case = str(node.get("caseId", ""))
+        name = str(node.get("name", "")).strip()
+        if case in case_severities and name in (DECISION_NODE, ADJUDICATION_NODE):
+            instances[case][name].add(node.get("sourceObjectId") or node.get("id"))
+    rows = [
+        (case_severities[case], bool(names[DECISION_NODE]), len(names[ADJUDICATION_NODE]) >= 2)
+        for case, names in instances.items()
+        if names[ADJUDICATION_NODE]
+    ]
+    return {
+        **_rework_summary(rows),
+        "by_severity": [
+            {"key": key, "label": label, **_rework_summary(subset)}
+            for key, label in Severity.choices
+            if (subset := [r for r in rows if r[0] == key])
+        ],
+    }
+
+
+def local_case_severities() -> dict[str, str]:
     from apps.bonita.models import ProcessInstance
 
-    return set(
-        ProcessInstance.objects.exclude(bonita_case_id="").values_list("bonita_case_id", flat=True)
+    return dict(
+        ProcessInstance.objects.exclude(bonita_case_id="").values_list(
+            "bonita_case_id", "emergency__severity"
+        )
     )
 
 
-def bonita_stage_times() -> dict | None:
-    """8.2 from the live Bonita API; None when there are no cases or Bonita is unavailable."""
+def process_metrics() -> dict:
+    """8.2 and 8.5 from a single fetch of the Bonita archived flow nodes.
+
+    Both are None when there are no local cases or Bonita is unavailable.
+    """
     from apps.bonita.services import fetch_archived_flow_nodes
 
-    case_ids = local_case_ids()
-    if not case_ids:
-        return None
-    nodes = fetch_archived_flow_nodes()
+    severities = local_case_severities()
+    nodes = fetch_archived_flow_nodes() if severities else None
     if nodes is None:
-        return None
-    return stage_times(nodes, case_ids)
+        return {"stage_times": None, "rework": None}
+    return {"stage_times": stage_times(nodes, set(severities)), "rework": rework(nodes, severities)}

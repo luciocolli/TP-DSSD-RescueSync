@@ -1,0 +1,11 @@
+{% comment %}
+Accept / reject buttons of a consortium invitation. Context: invitation (OfferPartner).
+{% endcomment %}
+<form method="post" action="{% url 'offers:accept_invitation' invitation.offer_id %}">
+  {% csrf_token %}
+  <button class="btn btn-primary btn-sm">Aceptar</button>
+</form>
+<form method="post" action="{% url 'offers:reject_invitation' invitation.offer_id %}">
+  {% csrf_token %}
+  <button class="btn btn-secondary btn-sm">Rechazar</button>
+</form>

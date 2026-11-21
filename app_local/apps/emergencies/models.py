@@ -105,6 +105,7 @@ class Emergency(models.Model):
         return (
             offer_model.objects.filter(lot__emergency=self, status__in=VISIBLE_OFFER_STATUSES)
             .select_related("lot", "ong")
+            .prefetch_related("partners__ong")
             .order_by("lot__resource_type", "lot_id", "ong__name", "pk")
         )
 
@@ -112,7 +113,7 @@ class Emergency(models.Model):
     def partner_ongs(self):
         """ONGs participating in this emergency: those with a visible offer on any of its lots.
 
-        The consortium is implicit at the emergency level; offers do not tag partner ONGs.
+        Offer owners only; the explicit partners of each offer live in Offer.partners.
         """
         ong_model = apps.get_model("organizations", "ONG")
         return (

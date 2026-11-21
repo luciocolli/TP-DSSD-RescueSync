@@ -4,15 +4,16 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('emergencies', '0005_alter_emergency_convocatoria_window_minutes'),
+        ("emergencies", "0005_alter_emergency_convocatoria_window_minutes"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='emergency',
-            name='commitment_shortfalls',
-            field=models.JSONField(blank=True, default=list, verbose_name='Faltantes de la reserva nacional'),
+            model_name="emergency",
+            name="commitment_shortfalls",
+            field=models.JSONField(
+                blank=True, default=list, verbose_name="Faltantes de la reserva nacional"
+            ),
         ),
     ]

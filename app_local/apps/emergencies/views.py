@@ -25,6 +25,7 @@ from apps.bonita.services import (
     start_emergency_process,
 )
 from apps.offers.models import Notification, Offer, OfferStatus
+from apps.offers.notifications import notify_new_call
 
 from .forms import EmergencyForm, LotForm
 from .models import Emergency, EmergencyStatus
@@ -126,6 +127,7 @@ def lot_create(request, emergency_id: int):
                 if emergency.status == EmergencyStatus.REGISTERED:
                     emergency.status = EmergencyStatus.LOTS_PUBLISHED
                     emergency.save(update_fields=["status", "updated_at"])
+                    notify_new_call(emergency)
 
                     # Recuperamos los datos del usuario logueado (Coordinador)
                     b_user = request.session.get("bonita_username")
@@ -192,6 +194,7 @@ def emergency_decide(request, pk: int):
                     validation_reasons=[],
                 )
                 emergency.status = EmergencyStatus.LOTS_PUBLISHED
+                notify_new_call(emergency)
             else:
                 # Reformulating starts from zero: the lots and their offers (cascade) are deleted.
                 emergency.lots.all().delete()
@@ -233,6 +236,7 @@ def emergency_adjudicate(request, pk: int):
     offers = list(
         Offer.objects.filter(lot__emergency=emergency, status=OfferStatus.VALIDATED)
         .select_related("lot", "ong")
+        .prefetch_related("partners__ong")
         .order_by("lot__resource_type", "assignment", "pk")
     )
     short_ids, short_lines = _shortage(emergency, offers)
@@ -274,6 +278,17 @@ def emergency_adjudicate(request, pk: int):
                             f"x{offer.quantity_committed}) para {emergency.zone} {verb}."
                         ),
                     )
+                    for partner in offer.accepted_partners:
+                        Notification.objects.create(
+                            ong=partner,
+                            emergency=emergency,
+                            offer=offer,
+                            selected=selected,
+                            message=(
+                                f"La oferta #{offer.pk} de {offer.ong.name}, en la que "
+                                f"participas, {verb}."
+                            ),
+                        )
                 emergency.status = EmergencyStatus.ADJUDICATED
                 # Cleared before Bonita runs: its commitment callback may store a new shortage.
                 emergency.commitment_shortfalls = []

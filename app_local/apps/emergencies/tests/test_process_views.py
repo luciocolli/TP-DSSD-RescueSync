@@ -260,9 +260,7 @@ def test_adjudicate_shows_what_the_national_system_could_not_reserve(
     assert "tiene que volver a adjudicar" in detail
 
 
-def test_fully_short_lot_may_be_left_out(
-    client_as, operador, validated, second_lot, complete_task
-):
+def test_fully_short_lot_may_be_left_out(client_as, operador, validated, second_lot, complete_task):
     emergency, offer, support = validated
     emergency.commitment_shortfalls = [_shortfall(offer), _shortfall(support, 1)]
     _set_status(emergency, EmergencyStatus.AWAITING_ADJUDICATION)

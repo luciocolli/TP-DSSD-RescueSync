@@ -12,6 +12,18 @@ urlpatterns = [
     path("<int:pk>/", views.offer_detail, name="detail"),
     path("<int:pk>/edit/", views.offer_edit, name="edit"),
     path("<int:pk>/withdraw/", views.offer_withdraw, name="withdraw"),
+    path(
+        "<int:pk>/consortium/accept/",
+        views.respond_invitation,
+        {"answer": "accept"},
+        name="accept_invitation",
+    ),
+    path(
+        "<int:pk>/consortium/reject/",
+        views.respond_invitation,
+        {"answer": "reject"},
+        name="reject_invitation",
+    ),
     path("emergency/<int:emergency_id>/finish/", views.finish_activities, name="finish"),
     path("notifications/", views.notification_list, name="notifications"),
 ]

@@ -1,4 +1,4 @@
-"""Offer creation: owner ONG comes from the user; offers carry no partner ONGs."""
+"""Offer creation: owner ONG comes from the user; partners are invited, never the owner."""
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -42,12 +42,13 @@ def _post_data(lot, **extra):
     }
 
 
-def test_form_has_no_ong_consortium_or_partner_field(rep_alfa):
+def test_form_fields_and_partner_choices_exclude_own_and_inactive(rep_alfa, ongs):
+    ongs["Gamma"].is_active = False
+    ongs["Gamma"].save()
     fields = OfferForm(user=rep_alfa).fields
     assert "ong" not in fields
-    assert "consortium" not in fields
-    assert "partner_ongs" not in fields
-    assert set(fields) == {"emergency", "lot", "quantity_committed", "notes"}
+    assert set(fields) == {"emergency", "lot", "quantity_committed", "notes", "partners"}
+    assert list(fields["partners"].queryset) == [ongs["Beta"]]
 
 
 @pytest.mark.django_db

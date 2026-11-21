@@ -14,14 +14,14 @@
   </div>
   <div class="flex items-center gap-3">
     {% include "_status_badge.html" with status=offer.status label=offer.get_status_display %}
-    {% if editable and is_representante_ong %}
+    {% if editable and is_owner %}
       <a href="{% url 'offers:edit' offer.pk %}" class="btn btn-primary btn-sm">Editar</a>
       <form method="post" action="{% url 'offers:withdraw' offer.pk %}" onsubmit="return confirm('Retirar la oferta? No se podra volver a cargar.')">
         {% csrf_token %}
         <button class="btn btn-secondary btn-sm">Retirar</button>
       </form>
     {% endif %}
-    {% if can_finish and is_representante_ong %}
+    {% if can_finish and is_owner %}
       <form method="post" action="{% url 'offers:finish' offer.lot.emergency_id %}">
         {% csrf_token %}
         <button class="btn btn-primary btn-sm">Marcar actividades finalizadas</button>
@@ -32,6 +32,19 @@
 
 <div class="card card-body mb-6 text-sm text-slate-700 space-y-1">
   <div><span class="text-slate-500">ONG:</span> <span class="font-medium">{{ offer.ong.name }}</span></div>
+  <div>
+    <span class="text-slate-500">ONGs asociadas (consorcio):</span>
+    {% for p in partners %}
+      <span class="whitespace-nowrap">{{ p.ong.name }} {% include "_status_badge.html" with status=p.status label=p.get_status_display %}</span>{% if not forloop.last %}, {% endif %}
+    {% empty %}ninguna{% endfor %}
+  </div>
+  {% if invitation %}
+    <div class="flex flex-wrap items-center gap-2 pt-2">
+      <span class="text-slate-500">Tu invitacion:</span>
+      {% include "_status_badge.html" with status=invitation.status label=invitation.get_status_display %}
+      {% if can_respond %}{% include "offers/_invitation_actions.html" %}{% endif %}
+    </div>
+  {% endif %}
   <div>
     <span class="text-slate-500">Otras ONGs en la emergencia:</span>
     {% for p in other_ongs %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% empty %}ninguna{% endfor %}
@@ -66,7 +79,7 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>v</th><th>Fecha</th><th>Cantidad</th><th>Estado</th><th>Autor</th></tr>
+        <tr><th>v</th><th>Fecha</th><th>Cantidad</th><th>Estado</th><th>ONGs asociadas</th><th>Autor</th></tr>
       </thead>
       <tbody>
         {% for v in versions %}
@@ -74,11 +87,12 @@
             <td class="text-slate-900">{{ v.version_number }}</td>
             <td class="whitespace-nowrap">{{ v.created_at|date:"d/m/Y H:i" }}</td>
             <td>{{ v.snapshot.quantity_committed }}</td>
-            <td>{{ v.snapshot.status }}</td>
+            <td>{{ v.status_display }}</td>
+            <td>{% for p in v.snapshot.partners %}{{ p.ong }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td>
             <td>{{ v.changed_by.username }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="empty-state">Sin versiones registradas.</td></tr>
+          <tr><td colspan="6" class="empty-state">Sin versiones registradas.</td></tr>
         {% endfor %}
       </tbody>
     </table>

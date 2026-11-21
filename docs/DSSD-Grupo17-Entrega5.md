@@ -1,21 +1,10 @@
 # DSSD 2026 - Grupo 17 - Entrega 5
 
-**RescueSync: Informe final del trabajo integrador**
+**RescueSync: Informe final del trabajo integrador** - **Grupo N.° 17** - Semana del 19/11/2026
 
-**Grupo N.° 17**
+## Integrantes 
 
-Semana del 19/11/2026
-
-## Integrantes
-
-| Apellido y nombre 
-|---|
-| Colli Lucio 
-| Dias Lourenco Manuel 
-| García Aragon Alejo 
-| Panelo Tomas 
-| Santa Cruz Joaquín 
-
+Colli Lucio,  Dias Lourenco Manuel,  García Aragon Alejo, Panelo Tomas y Santa Cruz Joaquín 
 
 ## 1. Introducción
 
@@ -43,7 +32,7 @@ Estas son las decisiones que tomamos y por qué.
 | **Zona afectada** de la emergencia | Se elige provincia y localidad de una lista oficial, en lugar de escribirla a mano. | Los datos quedan normalizados: se pueden comparar emergencias por zona y agruparlas en los reportes. |
 | **Ventana de tiempo** de la convocatoria | La define el Operador Municipal al registrar cada emergencia, y Bonita la usa para armar su temporizador. | Cada desastre tiene su urgencia. Un incendio no puede esperar lo mismo que una inundación lenta. |
 | **Ofertas parciales** | Una ONG puede ofrecer solo una parte de lo que pide un lote. El lote se completa sumando ofertas. | Es lo habitual en una emergencia real: ninguna ONG suele cubrir sola una necesidad grande. |
-| **Consorcios entre ONGs** | El consorcio se forma con las ONGs que ofertan en la misma emergencia. Cada ONG carga su propia oferta y ve, en solo lectura, lo que ofrecen las demás. | Cada ONG sigue siendo responsable de lo que ofrece, y aun así puede coordinarse con las otras para no repetir recursos. Así lo acordamos en la corrección de la Entrega 2. |
+| **Consorcios entre ONGs** | La ONG que carga la oferta puede asociar a otras ONGs desde el mismo formulario. Cada ONG asociada recibe una invitación y la acepta o la rechaza mientras la convocatoria está abierta; las que no respondieron a tiempo no se tienen en cuenta. La ONG que carga la oferta sigue siendo la responsable de todo (editarla, recibir la adjudicación y marcar el fin de las actividades). Además, cada ONG ve en solo lectura lo que ofrecen las demás en la misma emergencia. | La aceptación evita asociar a una ONG sin su acuerdo, y un único responsable mantiene simple la ejecución y el cierre. El Sistema Nacional suma el stock y la mejor certificación de las ONGs asociadas al validar y al comprometer. |
 | **Representantes de ONG** | Cada representante pertenece a una única ONG. | Queda claro quién es el autor de cada oferta y qué datos puede ver cada usuario. |
 | **Modificar ofertas** dentro de la ventana | Cada edición genera una nueva versión y se guarda la anterior, con autor y fecha. Al cerrarse la ventana, no se aceptan más cambios. | Trazabilidad completa de qué se ofreció y cuándo, sin perder el historial. |
 | **Validación externa no punitiva** | El Sistema Nacional clasifica cada oferta como responsable principal, apoyo secundario o no habilitada, según el nivel de certificación de la ONG y la gravedad de la emergencia. | Una ONG con menor nivel no queda afuera: participa como apoyo. Es la "asignación flexible" que pide el enunciado. |
@@ -91,10 +80,10 @@ La aplicación web (construida con **Django + HTMX**) organiza su interfaz segú
 * **Inicio de sesión y perfil de usuario:** Autenticación por usuario y contraseña vinculados con Bonita, aplicando control de acceso basado en roles (RBAC) y mostrando la ONG asociada cuando corresponde.
 * **Formulario de registro de emergencia (`Operador Municipal`):** Permite seleccionar provincia y localidad normalizadas, tipo de desastre, nivel de gravedad, descripción y duración de la convocatoria en minutos. Al guardar, persiste la emergencia en PostgreSQL local e instancia el caso en Bonita.
 * **Formulario de desglose en lotes y publicación (`Centro Coordinador Regional`):** Muestra la emergencia activa y permite crear, editar o eliminar lotes cuantificados por tipo de recurso y cantidad requerida, disparando la publicación de la convocatoria y el inicio del temporizador en Bonita.
-* **Formulario de gestión de ofertas y consorcio (`Representante de ONG`):** Permite cargar ofertas parciales o totales por lote, editar ofertas vigentes generando nuevas versiones trazables con autor y fecha mientras la ventana esté abierta, y consultar en modo lectura las ofertas de otras ONGs de la misma emergencia.
+* **Formulario de gestión de ofertas y consorcio (`Representante de ONG`):** Permite cargar ofertas parciales o totales por lote, editar ofertas vigentes generando nuevas versiones trazables con autor y fecha mientras la ventana esté abierta, consultar en modo lectura las ofertas de otras ONGs de la misma emergencia y asociar a otras ONGs a la oferta (consorcio). Las ONGs invitadas aceptan o rechazan la invitación desde su listado de ofertas o desde la notificación.
 * **Formulario de decisión ante cobertura insuficiente (`Centro Coordinador Regional`):** Se habilita cuando al vencer el temporizador la validación indica que no todos los lotes quedaron cubiertos; permite elegir entre reformular los lotes (reabriendo convocatoria) o continuar con cobertura parcial.
 * **Formulario de selección y adjudicación de ofertas (`Operador Municipal`):** Presenta las ofertas validadas por el Sistema Nacional (con su clasificación de rol/habilitación y cobertura) para seleccionar las que se adjudican y notificar a las ONGs.
-* **Panel de seguimiento, cierre de actividades y dashboard (`Coordinador`, `ONG` y `Auditor / Directivo`):** Permite monitorear el despliegue, registrar la finalización de actividades por ONG para liberar recursos y visualizar el dashboard gerencial (Sección 8).
+* **Panel de seguimiento, cierre de actividades y dashboard (`Coordinador`, `ONG` y `Auditor / Directivo`):** Permite monitorear el despliegue, registrar la finalización de actividades por ONG para liberar recursos y visualizar el dashboard gerencial (Sección 7).
 
 ### 2.4 Arquitectura de la aplicación web y modelo de base de datos local
 
@@ -104,9 +93,13 @@ El **modelo de base de datos local** almacena exclusivamente los datos operativo
 
 * **Identidad y geografía (accounts, geo)**: User, Municipality, Province y Locality.
 * **Emergencias y planificación (emergencies)**: Emergency y Lot (lotes de necesidades cuantificados por emergencia).
-+ **Ofertas, versiones y avisos (offers)**: Offer, OfferVersion (historial de versiones de cada oferta) y Notification.
+* **Ofertas, versiones, consorcios y avisos (offers)**: Offer, OfferVersion (historial de versiones de cada oferta), OfferPartner (ONGs invitadas al consorcio de una oferta, con su estado de invitación: pendiente, aceptada, rechazada o vencida) y Notification.
 * **Organizaciones e inventario local (organizations)**: ONG, Certification e InventoryItem.
 * **Integración con el motor (bonita)**: ProcessInstance (seguimiento de la instancia del proceso asociada).
+
+<img src="img/erd-rescuesync.png" alt="Diagrama entidad-relación de la base local rescuesync" width="100%">
+
+*Diagrama entidad-relación de la base local `rescuesync`.*
 
 ---
 
@@ -116,51 +109,27 @@ El **modelo de base de datos local** almacena exclusivamente los datos operativo
 
 ```mermaid
 flowchart LR
-    OP(["Operador Municipal"])
-    CO(["Centro Coordinador Regional"])
-    ONG(["Representante de ONG"])
-    AU(["Auditor / Directivo"])
-    BON(["Bonita (temporizador)"])
-    NAC(["Sistema Nacional"])
-
-    subgraph RescueSync
-        CU01((CU01 Registrar emergencia))
-        CU02((CU02 Desglosar en lotes y publicar))
-        CU03((CU03 Cargar oferta de ayuda))
-        CU04((CU04 Modificar oferta))
-        CU05((CU05 Ver ofertas de otras ONGs))
-        CU06((CU06 Cerrar convocatoria y validar ofertas))
-        CU07((CU07 Decidir curso de acción))
-        CU08((CU08 Adjudicar ofertas))
-        CU09((CU09 Comprometer recursos))
-        CU10((CU10 Monitorear ejecución))
-        CU11((CU11 Marcar actividades finalizadas))
-        CU12((CU12 Liberar recursos))
-        CU13((CU13 Consultar indicadores))
-        CU14((CU14 Registrar ONG en el Sistema Nacional))
-        CU15((CU15 Gestionar inventario))
+    subgraph OP["Operador Municipal"]
+        direction TB
+        CU01(["CU01 Registrar emergencia"]) ~~~ CU08(["CU08 Adjudicar ofertas<br/>(incluye CU09)"])
     end
-
-    OP --- CU01
-    OP --- CU08
-    CO --- CU02
-    CO --- CU07
-    CO --- CU10
-    CO --- CU13
-    ONG --- CU03
-    ONG --- CU04
-    ONG --- CU05
-    ONG --- CU11
-    ONG --- CU14
-    ONG --- CU15
-    AU --- CU13
-    BON --- CU06
-    CU06 --- NAC
-    CU09 --- NAC
-    CU12 --- NAC
-    CU08 -. include .-> CU09
-    CU11 -. include .-> CU12
-    CU03 -. extend .-> CU05
+    subgraph CO["Centro Coordinador"]
+        direction TB
+        CU02(["CU02 Desglosar en lotes"]) ~~~ CU07(["CU07 Decidir curso de acción"]) ~~~ CU10(["CU10 Monitorear ejecución"]) ~~~ CU13(["CU13 Consultar indicadores"])
+    end
+    subgraph ONG["Representante de ONG"]
+        direction TB
+        CU03(["CU03 Cargar oferta"]) ~~~ CU04(["CU04 Modificar oferta"]) ~~~ CU05(["CU05 Ver ofertas de otras ONGs"]) ~~~ CU16(["CU16 Responder invitación"]) ~~~ CU11(["CU11 Marcar fin de actividades<br/>(incluye CU12)"]) ~~~ CU14(["CU14 Registrar ONG"]) ~~~ CU15(["CU15 Gestionar inventario"])
+    end
+    subgraph SIS["Bonita y Sistema Nacional"]
+        direction TB
+        CU06(["CU06 Cerrar convocatoria y validar"]) ~~~ CU09(["CU09 Comprometer recursos"]) ~~~ CU12(["CU12 Liberar recursos"])
+    end
+    subgraph AU["Auditor / Directivo"]
+        direction TB
+        CU13b(["CU13 Consultar indicadores"])
+    end
+    OP ~~~ CO ~~~ ONG ~~~ SIS ~~~ AU
 ```
 
 ### 3.2 Resumen de casos de uso
@@ -169,9 +138,9 @@ flowchart LR
 |---|---|---|---|
 | CU01 | Registrar emergencia | Operador Municipal | Carga tipo de desastre, gravedad, zona, descripción y duración de la convocatoria. Se inicia el proceso en Bonita. |
 | CU02 | Desglosar en lotes y publicar | Centro Coordinador | Divide la emergencia en lotes de necesidades cuantificados y publica la convocatoria. |
-| CU03 | Cargar oferta de ayuda | Representante de ONG | Ofrece una cantidad de un recurso para un lote, total o parcial. |
+| CU03 | Cargar oferta de ayuda | Representante de ONG | Al publicarse los lotes, cada ONG recibe en la aplicación una notificación con la convocatoria (emergencia, gravedad, lotes y plazo). Ofrece una cantidad de un recurso para un lote, total o parcial, y puede asociar a otras ONGs a la oferta (consorcio), que reciben una invitación (CU16). |
 | CU04 | Modificar oferta | Representante de ONG | Actualiza su oferta dentro de la ventana. Cada cambio genera una nueva versión. Mientras la ventana siga abierta también puede retirarla, y el retiro queda como una versión más. |
-| CU05 | Ver ofertas de otras ONGs | Representante de ONG | Consulta en solo lectura lo que ofrecen las otras ONGs en la misma emergencia (consorcio). |
+| CU05 | Ver ofertas de otras ONGs | Representante de ONG | Consulta en solo lectura lo que ofrecen las otras ONGs en la misma emergencia, con las ONGs asociadas a cada oferta, para coordinarse y no repetir recursos. |
 | CU06 | Cerrar convocatoria y validar ofertas | Bonita (temporizador) | Al vencer el plazo, Bonita pide las ofertas a la aplicación, que deja de aceptar cambios, y el Sistema Nacional las evalúa por nivel de competencia. Bonita le informa el resultado a la aplicación, que marca cada oferta como validada (principal o de apoyo) o rechazada, con sus motivos. |
 | CU07 | Decidir curso de acción | Centro Coordinador | Ante cobertura insuficiente, ve la cobertura de cada lote y elige reformular los lotes o continuar con cobertura parcial. |
 | CU08 | Adjudicar ofertas | Operador Municipal | Elige, entre las ofertas validadas, las que mejor cubren sus necesidades. Cada ONG recibe en la aplicación una notificación que indica si su oferta fue seleccionada. Si el Sistema Nacional no puede reservar los recursos, el operador vuelve a adjudicar viendo qué faltó. |
@@ -179,9 +148,10 @@ flowchart LR
 | CU10 | Monitorear ejecución | Centro Coordinador | Inicia la ejecución y sigue, por ONG, el avance del despliegue y el resultado del compromiso nacional. |
 | CU11 | Marcar actividades finalizadas | Representante de ONG | Informa que su ONG terminó su trabajo en la emergencia. Cuando terminan todas las ONGs adjudicadas, la emergencia se cierra y se liberan los recursos. |
 | CU12 | Liberar recursos | Sistema Nacional | Devuelve el stock comprometido para que quede disponible en otras emergencias. |
-| CU13 | Consultar indicadores | Auditor / Directivo, Coordinador | Revisa el dashboard con las métricas del proceso (sección 8) en gráficos interactivos y exporta los datos en CSV o JSON. |
+| CU13 | Consultar indicadores | Auditor / Directivo, Coordinador | Revisa el dashboard con las métricas del proceso (sección 7) en gráficos interactivos y exporta los datos en CSV o JSON. |
 | CU14 | Registrar ONG en el Sistema Nacional | Representante de ONG | Da de alta su ONG con certificaciones y stock. Queda pendiente hasta que un administrador nacional la habilita. |
-| CU15 | Gestionar inventario | Representante de ONG | Da de alta, edita y elimina los recursos disponibles de su ONG. Es la base de la métrica 8.4. |
+| CU15 | Gestionar inventario | Representante de ONG | Da de alta, edita y elimina los recursos disponibles de su ONG. Es la base de la métrica 7.4. |
+| CU16 | Responder invitación a consorcio | Representante de ONG | Cuando otra ONG la asocia a su oferta, recibe una notificación y acepta o rechaza mientras la convocatoria está abierta. Si no responde antes del cierre, la invitación vence y no se la tiene en cuenta. Solo las ONGs que aceptaron se envían al Sistema Nacional junto con la oferta. |
 
 
 ## 4. Arquitectura final
@@ -237,7 +207,7 @@ historial de versiones de las ofertas y muestra el dashboard. Cumple dos papeles
   listado de ofertas. Ese servicio solo responde si Bonita presenta un token compartido.
 
 **Base de datos local (PostgreSQL 16).** Es exclusiva de la aplicación web. Guarda usuarios, municipios,
-geografía, emergencias, lotes, ofertas y todas sus versiones. Por la directiva del enunciado, las ofertas
+geografía, emergencias, lotes, ofertas con todas sus versiones y las invitaciones a consorcios. Por la directiva del enunciado, las ofertas
 y sus borradores existen solo acá: ni Bonita ni el Sistema Nacional los almacenan.
 
 **Bonita BPM.** Es el orquestador. Conoce el orden de las etapas, quién debe hacer cada tarea y cuánto
@@ -258,6 +228,10 @@ documentada con Swagger.
 ONGs, sus certificaciones, su stock y los compromisos por emergencia. El bloqueo de filas de PostgreSQL
 es lo que garantiza que dos emergencias no puedan reservar el mismo recurso a la vez.
 
+<img src="img/erd-nacional.png" alt="Diagrama entidad-relación de la base nacional" width="40%">
+
+*Diagrama entidad-relación de la base `nacional`*
+
 **Comunicación entre componentes.** Todas las flechas del diagrama son llamadas HTTP con mensajes JSON:
 
 | Canal | Quién inicia | Para qué | Cómo se autentica |
@@ -273,11 +247,7 @@ otros mientras se respeten los contratos de los mensajes.
 
 ---
 
-## 5. Proceso BPM final
-
-El diagrama del proceso, exportado desde Bonita Studio, se entrega aparte. El proceso tiene cuatro carriles, uno por cada actor: Operador Municipal, Centro Coordinador Regional, Representante de ONG y Sistema Nacional.
-
-### 5.1 Recorrido del flujo
+## 5.1 Proceso BPM final - Recorrido del flujo
 
 1. **Registro.** El proceso empieza cuando el Operador Municipal registra la emergencia. La aplicación
    web inicia el caso y le pasa a Bonita el número de emergencia y la duración de la convocatoria.
@@ -304,17 +274,13 @@ El diagrama del proceso, exportado desde Bonita Studio, se entrega aparte. El pr
 
 ### 5.2 Parámetros, variables, contratos y conectores
 
-Los conectores no tienen URLs ni credenciales fijas: usan parámetros del proceso, que se cargan en
-**Configurar > Local > Parámetros**. Para pasar de la API nacional local a la de Render solo se
-cambia `urlNacional` y se vuelve a desplegar.
-
 **Parámetros**
 
 | Parámetro | Uso |
 |---|---|
 | `urlAppLocal` | URL base de la aplicación web (`http://localhost:8000`). |
 | `tokenInterno` | Token compartido que la app exige en el header `X-Internal-Token`. Igual a `BONITA_API_TOKEN` de la app. |
-| `urlNacional` | URL base de la API del Sistema Nacional (Render). |
+| `urlNacional` | `https://tp-dssd-rescuesync.onrender.com` |
 | `nacionalClientId` / `nacionalClientSecret` | Credenciales del cliente de sistema `bonita` para pedir el JWT. |
 
 **Variables del proceso**
@@ -377,7 +343,7 @@ compromiso fallan, el caso vuelve a una persona en lugar de quedar detenido.
 ## 6. Web services desarrollados
 
 La solución expone dos grupos de servicios web. El principal es la **API del Sistema Nacional**,
-desplegada en la PaaS Render como contenedor Docker y documentada con Swagger (`<BASE_URL>/api/docs/`).
+desplegada en la PaaS Render como contenedor Docker y documentada con Swagger (`https://tp-dssd-rescuesync.onrender.com/api/docs/`).
 El segundo son tres **servicios internos de la aplicación web** que Bonita consume al cerrar la convocatoria, al terminar la validación y al registrar el compromiso.
 Todos intercambian JSON, salvo el pedido de token, que usa el formato de formulario de OAuth2.
 
@@ -392,8 +358,8 @@ Todos intercambian JSON, salvo el pedido de token, que usa el formato de formula
 | Detalle de ONG | `GET /api/ongs/{cuit}/` | CUIT en la ruta | ONG con sus certificaciones (con vigencia) y su stock (total, comprometido, disponible) | Consulta la situación completa de una ONG. |
 | Consultar certificaciones | `GET /api/certifications/` | Filtros opcionales: ONG, tipo de recurso, vigencia | Certificaciones con nivel y vigencia | Catálogo de competencias certificadas. |
 | Disponibilidad global | `GET /api/resources/availability/` | Filtro opcional por tipo de recurso | Por tipo de recurso: total, comprometido y disponible | Capacidad de la red a nivel país. |
-| Validar ofertas | `POST /api/validations/` | Emergencia (id y gravedad), sus lotes (recurso y cantidad) y sus ofertas (lote, ONG, cantidad) | Por oferta: asignación (`primary`, `support`, `not_enabled`), nivel de competencia, riesgos permitidos, cantidad habilitada y motivos. Por lote: si quedó cubierto. En total: `all_lots_covered` | Evalúa cada oferta por nivel de competencia, sin rechazos binarios. No modifica datos. Su resultado decide la compuerta de cobertura en Bonita. |
-| Comprometer recursos | `POST /api/emergencies/{id}/commitments/` | Id de emergencia y ofertas adjudicadas | `201` con los compromisos creados, `200` si ya existían, `409` con los faltantes de stock | Reserva el stock de las ofertas adjudicadas en una transacción con bloqueo de filas en PostgreSQL. Es todo o nada e idempotente. |
+| Validar ofertas | `POST /api/validations/` | Emergencia (id y gravedad), sus lotes (recurso y cantidad) y sus ofertas (lote, ONG, ONGs asociadas que aceptaron (`partner_tax_ids`), cantidad) | Por oferta: asignación (`primary`, `support`, `not_enabled`), nivel de competencia, riesgos permitidos, cantidad habilitada y motivos. Por lote: si quedó cubierto. En total: `all_lots_covered` | Evalúa cada oferta por nivel de competencia, sin rechazos binarios. En un consorcio toma la mejor certificación y suma el stock de las ONGs asociadas. No modifica datos. Su resultado decide la compuerta de cobertura en Bonita. |
+| Comprometer recursos | `POST /api/emergencies/{id}/commitments/` | Id de emergencia y ofertas adjudicadas (con sus ONGs asociadas) | `201` con los compromisos creados, `200` si ya existían, `409` con los faltantes de stock | Reserva el stock de las ofertas adjudicadas en una transacción con bloqueo de filas en PostgreSQL. En un consorcio reparte la cantidad empezando por la ONG que cargó la oferta y sigue con sus asociadas. Es todo o nada e idempotente. |
 | Liberar recursos | `POST /api/emergencies/{id}/release/` | Id de emergencia y, opcional, CUIT de una ONG | Cantidad de compromisos y de unidades liberadas | Libera los recursos al finalizar una ONG o al cerrar el proyecto. Es idempotente. |
 
 Los servicios de catálogo requieren un JWT válido. Validar, comprometer y liberar requieren además que
@@ -404,149 +370,24 @@ de pedidos por minuto u hora.
 
 | Servicio | Método y ruta | Entradas | Salidas | Funcionalidad |
 |---|---|---|---|---|
-| Listado consolidado de ofertas | `GET /api/emergencies/{id}/offers/` | Id de emergencia, header `X-Internal-Token`, filtro opcional por estado de oferta | Emergencia (id, estado, gravedad), sus lotes y sus ofertas (lote, recurso, ONG y CUIT, cantidad, versión, estado) | Lo llama Bonita cuando vence el temporizador. Devuelve las ofertas vigentes y cierra la convocatoria. Su respuesta es el cuerpo que Bonita envía a la validación. Al adjudicar, la aplicación le pasa a Bonita el mismo formato con solo las ofertas adjudicadas, que es lo que se compromete. |
+| Listado consolidado de ofertas | `GET /api/emergencies/{id}/offers/` | Id de emergencia, header `X-Internal-Token`, filtro opcional por estado de oferta | Emergencia (id, estado, gravedad), sus lotes y sus ofertas (lote, recurso, ONG y CUIT, CUIT de las ONGs asociadas que aceptaron (`partner_tax_ids`), cantidad, versión, estado) | Lo llama Bonita cuando vence el temporizador. Devuelve las ofertas vigentes y cierra la convocatoria: las invitaciones a consorcios sin responder vencen. Su respuesta es el cuerpo que Bonita envía a la validación. Al adjudicar, la aplicación le pasa a Bonita el mismo formato con solo las ofertas adjudicadas, que es lo que se compromete. |
 | Resultado de la validación | `POST /api/emergencies/{id}/validation/` | Respuesta de la validación nacional, header `X-Internal-Token` | Estado de la emergencia y cantidad de ofertas actualizadas | Lo llama Bonita al terminar la validación externa. Marca cada oferta como validada (principal o de apoyo) o rechazada y deja la emergencia esperando la decisión del coordinador o la adjudicación, según `all_lots_covered`. Es idempotente. |
 | Resultado del compromiso | `POST /api/emergencies/{id}/commitment/` | `status_code` y `body` de la respuesta del Sistema Nacional, header `X-Internal-Token` | Id y estado de la emergencia | Lo llama Bonita al terminar "Registrar Compromiso Nacional". Con 200 o 201 la emergencia sigue adjudicada. Con otro código vuelve a esperar la adjudicación: las ofertas habilitadas se pueden elegir de nuevo, se guardan los faltantes de stock y se avisa a las ONGs que su adjudicación quedó sin efecto. Solo aplica a emergencias adjudicadas. |
 
 ---
 
-## 7. Interacción entre componentes
+## 7. Métricas para la toma de decisiones
 
+Elegimos cinco métricas. Cada una responde una pregunta concreta de quien conduce la red, y juntas
+cubren las tres dimensiones que importan en una emergencia: si la ayuda alcanza, si llega a tiempo y si
+la red es sostenible. Combinan datos propios de la aplicación con datos de la API de Bonita: la 7.2 y la
+7.5 cruzan las emergencias de la base local con las etapas que Bonita registra de cada caso, y se
+calculan con una sola consulta a Bonita.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor OP as Operador
-    actor CO as Coordinador
-    actor ONG as Representante ONG
-    participant APP as App local
-    participant BON as Bonita
-    participant NAC as API Nacional
-
-    OP->>APP: POST /emergencies/new/
-    APP->>BON: instantiation(emergencia_id_input, duracion_minutos_input)
-    APP->>BON: ejecutar "Registrar Emergencia"
-    CO->>APP: POST /emergencies/id/lots/new/
-    APP->>BON: ejecutar "Revisar informacion y desglosar en Lotes"
-    BON->>BON: Publicar convocatoria, arma el timer
-    ONG->>APP: POST /offers/new/ y /offers/id/edit/ (versiones)
-    Note over BON: vence "Temporizador Carga de Ofertas"
-    BON->>APP: GET /api/emergencies/id/offers/ (X-Internal-Token)
-    APP-->>BON: JSON consolidado (emergencia pasa a esperando validacion)
-    BON->>NAC: POST /api/auth/token/ (client credentials)
-    NAC-->>BON: access_token
-    BON->>NAC: POST /api/validations/ (Bearer)
-    NAC-->>BON: perfiles por oferta, all_lots_covered
-    BON->>APP: POST /api/emergencies/id/validation/ (X-Internal-Token)
-    alt lotes no cubiertos
-        BON->>CO: tarea "Decidir Curso de Accion"
-        CO-->>BON: reformular lotes o cobertura parcial
-    end
-    loop hasta reservar los recursos
-        BON->>OP: tarea "Seleccionar y Adjudicar Ofertas"
-        OP-->>BON: ofertas adjudicadas (ofertasAdjudicadasInput)
-        BON->>NAC: POST /api/auth/token/ y POST /api/emergencies/id/commitments/ (FOR UPDATE)
-        NAC-->>BON: 201 compromisos o 409 faltantes
-        BON->>APP: POST /api/emergencies/id/commitment/ (X-Internal-Token)
-    end
-    BON->>CO: tarea "Monitorear tareas"
-    BON->>ONG: tarea "Recibe notificacion y marca actividades finalizadas"
-    BON->>NAC: POST /api/emergencies/id/release/
-    NAC-->>BON: recursos liberados
-```
-
-El diagrama muestra cómo colaboran las personas y los tres sistemas a lo largo de una emergencia, desde
-que se registra hasta que se cierra. Se puede leer como una historia en cinco momentos.
-
-**1. Se registra la emergencia y se definen las necesidades.** El Operador Municipal carga la
-emergencia en la aplicación web. La aplicación guarda los datos y le avisa a Bonita que empezó un
-caso nuevo, junto con el tiempo que va a durar la convocatoria. Después, el Coordinador Regional revisa
-la situación y la desglosa en lotes de necesidades (por ejemplo, médicos, alimentos o agua). Con eso,
-Bonita publica la convocatoria y empieza a correr el reloj.
-
-**2. Las ONGs ofrecen ayuda mientras la convocatoria está abierta.** Los representantes de las ONGs
-cargan sus ofertas en la aplicación web y las pueden corregir todas las veces que necesiten, siempre
-que la convocatoria siga abierta. Cada cambio queda registrado. También ven lo que ofrecen las otras
-ONGs en la misma emergencia, para complementarse en lugar de repetir recursos. Durante esta etapa
-Bonita no interviene: solo espera a que se cumpla el plazo.
-
-**3. Se cierra la convocatoria y el Sistema Nacional evalúa las ofertas.** Cuando vence el tiempo,
-Bonita toma la iniciativa: le pide a la aplicación web todas las ofertas recibidas y, desde ese
-momento, no se aceptan más cambios. Luego se identifica ante el Sistema Nacional y le envía las
-ofertas para que las evalúe. El Sistema Nacional no responde con un simple "sí" o "no": indica para
-cada ONG si puede actuar como responsable principal o como apoyo, según sus certificaciones y sus
-recursos disponibles, y si las necesidades quedan cubiertas en su conjunto.
-
-**4. Se decide y se adjudica.** Si las ofertas no alcanzan, Bonita le devuelve la decisión al
-Coordinador Regional, que puede reformular los lotes y volver a abrir la convocatoria o seguir adelante
-con lo que hay. Cuando hay ofertas suficientes, o el coordinador decide continuar, el Operador
-Municipal elige las que mejor cubren sus necesidades. Bonita registra entonces esa elección en el
-Sistema Nacional, que reserva los recursos de esas ONGs para que no puedan comprometerlos en otra
-emergencia al mismo tiempo. Si dos emergencias compiten por los mismos recursos, el Sistema Nacional
-atiende un pedido por vez y nunca asigna más de lo que existe.
-
-**5. Se ejecuta la ayuda y se cierra la emergencia.** El Coordinador Regional sigue el avance del
-despliegue en el terreno. Cuando cada ONG termina su trabajo, lo informa en la aplicación. Al final,
-Bonita le avisa al Sistema Nacional que el proyecto terminó, y los recursos de las ONGs vuelven a
-quedar disponibles para futuras emergencias.
-
-En resumen, cada sistema cumple un papel claro: **la aplicación web** es donde trabajan las personas y
-se guardan las ofertas, **Bonita** marca los tiempos y lleva el proceso de una etapa a la siguiente, y
-**el Sistema Nacional** valida a las ONGs y cuida que los recursos no se asignen dos veces.
-
----
-
-## 8. Métricas para la toma de decisiones
-
-Elegimos cuatro métricas. Cada una responde una pregunta concreta de quien conduce la red, y juntas
-cubren las tres dimensiones que importan en una emergencia: **si la ayuda alcanza**, **si llega a
-tiempo** y **si la red es sostenible**. Combinan datos propios de la aplicación con datos de la API de
-Bonita, como pide el enunciado.
-
-### 8.1 Tasa de cobertura al cierre de la convocatoria
-
-| | |
-|---|---|
-| Pregunta | ¿Las ofertas de la red alcanzan para cubrir lo que se pide? ¿Qué recursos faltan sistemáticamente? |
-| Cálculo | Unidades ofrecidas y habilitadas por el Sistema Nacional / unidades requeridas en los lotes, al cerrar la convocatoria. Se muestra por tipo de recurso y por gravedad de la emergencia. |
-| Fuente | Aplicación web: lotes, ofertas y el resultado de la validación nacional que Bonita le informa a la aplicación. |
-| Quién la usa | Auditor / Directivo y Centro Coordinador. |
-| Decisiones que habilita | Si un recurso queda siempre por debajo del 100 % (por ejemplo, médicos en emergencias críticas), convocar o certificar nuevas ONGs que lo aporten, o firmar convenios con otros organismos. Si la cobertura es baja en general, revisar si la ventana de la convocatoria es demasiado corta. |
-| Alerta sugerida | Cobertura menor al 80 % en un tipo de recurso durante el último mes. |
-| Visualización | Barras por tipo de recurso, con la línea del 100 %. |
-
-### 8.2 Tiempo promedio por etapa del proceso
-
-| | |
-|---|---|
-| Pregunta | ¿Cuánto tarda la red en responder y en qué etapa se pierde más tiempo? |
-| Cálculo | Promedio del tiempo entre el inicio y el fin de cada etapa (registro a publicación de lotes, convocatoria, validación, decisión del coordinador, adjudicación, ejecución), y tiempo total desde el registro hasta la adjudicación. |
-| Fuente | API de Bonita: fechas de inicio y fin de las tareas de cada caso. |
-| Quién la usa | Auditor / Directivo y Centro Coordinador. |
-| Decisiones que habilita | Detectar cuellos de botella. Por ejemplo, si el desglose en lotes demora horas, sumar personal al Centro Coordinador. Si la adjudicación demora, recordar o capacitar a los municipios. Ajustar la duración por defecto de la convocatoria según la gravedad. |
-| Alerta sugerida | Tiempo de registro a adjudicación mayor a 24 horas en una emergencia crítica. |
-| Visualización | Barras apiladas por etapa (cuánto aporta cada una al tiempo total), filtrables por gravedad. |
-
-### 8.3 Tasa de resolución en red (consorcios)
-
-| | |
-|---|---|
-| Pregunta | ¿Las ONGs colaboran entre sí o cada emergencia depende de una sola organización? |
-| Cálculo | Emergencias adjudicadas con ofertas de 2 o más ONGs / emergencias adjudicadas. Se complementa con la participación de cada ONG en el total de unidades adjudicadas. |
-| Fuente | Aplicación web (ofertas por emergencia). |
-| Quién la usa | Auditor / Directivo. |
-| Decisiones que habilita | Si la tasa es baja o una sola ONG concentra la mayor parte de la ayuda, la red es frágil: si esa ONG no está disponible, nadie cubre. Promover la participación de más ONGs, o repartir las convocatorias. También muestra qué ONGs participan poco y conviene contactar. |
-| Alerta sugerida | Una ONG con más del 50 % de las unidades adjudicadas en el mes. |
-| Visualización | Indicador de porcentaje y torta de participación por ONG. |
-
-### 8.4 Nivel de uso de los recursos de la red
-
-| | |
-|---|---|
-| Pregunta | ¿Cuánta capacidad le queda a la red para responder a una nueva emergencia? |
-| Cálculo | Unidades adjudicadas en emergencias abiertas (adjudicadas o en ejecución) / inventario declarado por las ONGs activas, por tipo de recurso. Se complementa con los recursos movilizados en el mes. |
-| Fuente | Aplicación web (inventario de las ONGs y ofertas adjudicadas) y API de Bonita (casos activos y etapa en la que está cada uno). |
-| Quién la usa | Centro Coordinador y Auditor / Directivo. |
-| Decisiones que habilita | Si un recurso supera un nivel alto de uso, la red no puede absorber otra emergencia de ese tipo: pedir recursos a otras regiones, priorizar emergencias por gravedad o acelerar el cierre de las emergencias en ejecución para liberar recursos. |
-| Alerta sugerida | Más del 75 % de un tipo de recurso comprometido. |
-| Visualización | Barras de ocupación por tipo de recurso, con semáforo verde, amarillo y rojo. |
+| Métrica | Cálculo | Fuente | Decisiones que habilita y alerta | Visualización |
+|---|---|---|---|---|
+| **7.1 Tasa de cobertura al cierre de la convocatoria.** ¿Las ofertas alcanzan para cubrir lo que se pide? ¿Qué recursos faltan sistemáticamente? (Auditor, Coordinador) | Unidades habilitadas por el Sistema Nacional / unidades requeridas en los lotes, al cerrar la convocatoria, por tipo de recurso y por gravedad. | Aplicación web: lotes, ofertas y resultado de la validación nacional. | Recurso siempre por debajo del 100 %: convocar o certificar nuevas ONGs o firmar convenios. Cobertura baja en general: revisar si la ventana es corta. Alerta: menos del 80 % en un recurso durante el último mes. | Barras por tipo de recurso, con la línea del 100 %. |
+| **7.2 Tiempo promedio por etapa del proceso.** ¿Cuánto tarda la red en responder y en qué etapa se pierde más tiempo? (Auditor, Coordinador) | Promedio entre inicio y fin de cada etapa (publicación de lotes, convocatoria, validación, decisión, adjudicación, ejecución) y tiempo de registro a adjudicación. | API de Bonita: fechas de las tareas de cada caso. | Cuellos de botella: sumar personal al Centro Coordinador, capacitar a los municipios, ajustar la ventana según la gravedad. Alerta: más de 24 h de registro a adjudicación en una emergencia crítica. | Barras apiladas por etapa, filtrables por gravedad. |
+| **7.3 Tasa de resolución en red (consorcios).** ¿Las ONGs colaboran o cada emergencia depende de una sola? (Auditor) | Emergencias adjudicadas con 2 o más ONGs (dueñas de las ofertas y asociadas que aceptaron) / emergencias adjudicadas, y participación de cada ONG en las unidades adjudicadas. | Aplicación web (ofertas por emergencia). | Si una ONG concentra la ayuda, la red es frágil: promover la participación, repartir convocatorias y contactar a las ONGs que participan poco. Alerta: una ONG con más del 50 % de las unidades del mes. | Indicador de porcentaje y torta por ONG. |
+| **7.4 Nivel de uso de los recursos de la red.** ¿Cuánta capacidad queda para una nueva emergencia? (Coordinador, Auditor) | Unidades adjudicadas en emergencias abiertas / inventario de las ONGs activas, por tipo de recurso, y recursos movilizados en el mes. | Aplicación web (inventario y ofertas adjudicadas) y API de Bonita (casos activos y su etapa). | Recurso saturado: pedir recursos a otras regiones, priorizar por gravedad o acelerar cierres. Alerta: más del 75 % de un recurso comprometido. | Barras de ocupación con semáforo. |
+| **7.5 Tasa de reprocesos del proceso.** ¿Cuántas emergencias llegan a adjudicar por el camino directo y dónde se traba el proceso? (Coordinador, Auditor) | Sobre las emergencias que llegaron a "Seleccionar y Adjudicar Ofertas": % camino directo, % con decisión del Coordinador y % readjudicadas por falta de stock (pueden superponerse), en total y por gravedad. | API de Bonita (tareas archivadas de cada caso) cruzada con la aplicación web (gravedad). | Muchas decisiones: lotes mal dimensionados, ventana corta o faltan ONGs. Muchas readjudicaciones: emergencias compiten por el stock, priorizar o certificar más ONGs. Alerta: más del 30 % de las críticas del mes con reproceso. | Indicador de camino directo y barras agrupadas por gravedad. |

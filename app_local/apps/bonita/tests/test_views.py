@@ -61,6 +61,7 @@ def test_valid_token_returns_payload(lot, ong, rep_ong):
             "ong_id": ong.pk,
             "ong_name": "ONG Demo",
             "ong_tax_id": "30-11111111-1",
+            "partner_tax_ids": [],
             "quantity_committed": 30,
             "version": 1,
             "status": "submitted",

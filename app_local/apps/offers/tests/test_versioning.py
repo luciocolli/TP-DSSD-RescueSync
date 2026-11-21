@@ -32,6 +32,7 @@ def test_create_writes_version_one_with_snapshot(client_as, rep_ong, lot):
         "notes": "",
         "status": "submitted",
         "version": 1,
+        "partners": [],
     }
 
 
@@ -50,7 +51,7 @@ def test_edit_bumps_version_and_snapshots(client_as, rep_ong, offer, lot):
     latest = offer.versions.first()
     assert latest.version_number == 2
     assert latest.snapshot["quantity_committed"] == 25
-    assert set(latest.snapshot) == {"quantity_committed", "notes", "status", "version"}
+    assert set(latest.snapshot) == {"quantity_committed", "notes", "status", "version", "partners"}
     assert offer.versions.count() == 2
 
 
@@ -139,3 +140,9 @@ def test_detail_lists_versions(client_as, rep_ong, offer):
     )
     response = client_as(rep_ong).get(reverse("offers:detail", args=[offer.pk]))
     assert [v.version_number for v in response.context["versions"]] == [1]
+
+
+def test_version_history_shows_the_status_label(offer, make_user):
+    version = OfferVersion(offer=offer, version_number=9, snapshot={"status": "submitted"})
+    assert version.status_display == OfferStatus.SUBMITTED.label
+    assert OfferVersion(offer=offer, version_number=9, snapshot={}).status_display == ""

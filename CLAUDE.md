@@ -24,7 +24,7 @@ RescueSync is the DSSD 2026 final project for Grupo 17. It coordinates disaster 
   - Province to locality selects.
   - The lot `is_support` field was dropped.
   - Each ONG representative belongs to exactly one ONG.
-  - Consortium is implicit: the ONGs with offers on the same emergency (`Emergency.partner_ongs`). Offers carry no partner ONGs; the offer form shows the other ONGs' offers read-only.
+  - Consortium is explicit with acceptance: the offer owner picks partner ONGs in the offer form (`OfferPartner`, `apps/offers/consortium.py`); each partner gets a notification and accepts or rejects while the window is open; pending invitations expire when Bonita's GET callback closes the window. Only accepted partners go to the national API (`partner_tax_ids` in `consolidated_payload`). The owner stays responsible for everything (edit, withdraw, adjudication, finish); invited ONGs only see the offer read-only. The offer form also keeps the read-only panel of the other ONGs' offers (`Emergency.partner_ongs`).
 
 ## Rules for `app_local/`
 
@@ -83,7 +83,7 @@ Bonita owns the process flow and the offer-window timer. Django owns forms and d
   - `emergency_create` calls `start_emergency_process`. It instantiates the process with contract inputs `emergencia_id_input` and `duracion_minutos_input`, then auto-executes the human task "Registrar Emergencia".
   - `lot_create` calls `advance_lot_publication` when an emergency moves from `registered` to `lots_published`. It executes "Revisar informacion y desglosar en Lotes de Necesidades".
   - Later human tasks go through `complete_task(emergency, task_name, contract, **bonita_credentials(request))`, with the task names as `TASK_*` constants in `services.py`: "Decidir Curso de Accion" (`inputDecision` = `reabrir`, `reformular` or `coberturaParcial`), "Seleccionar y Adjudicar Ofertas" (`ofertasAdjudicadasInput`, the JSON of the adjudicated offers built by `consolidated_payload`), "Monitorear tareas", and "Recibe notificacion y marca actividades finalizadas" (run once every adjudicated ONG has finished).
-  - Reads: `read_case_variable` (Monitoreo shows `codigo_compromiso`) and `fetch_archived_flow_nodes` (dashboard metric 8.2), both with the technical user from settings.
+  - Reads: `read_case_variable` (Monitoreo shows `codigo_compromiso`) and `fetch_archived_flow_nodes` (dashboard metrics 8.2 and 8.5), both with the technical user from settings.
 - `BONITA_PROCESS_ID` is the process **name**, resolved to a numeric id on each call.
 - Bonita calls are **best-effort**. Failures are logged and stored as `ProcessInstance.status="error"` with `last_error`, and never block the user flow. Without Bonita running, emergencies still get created.
 
@@ -119,16 +119,16 @@ Bonita owns the process flow and the offer-window timer. Django owns forms and d
 
 - Emergency statuses run `registered -> lots_published -> awaiting_validation -> (awaiting_decision ->) awaiting_adjudication -> adjudicated -> executing -> closed`. From `awaiting_decision` the coordinator can also go back to `registered` (reformular), which deletes the lots and their offers so new lots start from zero. `reabrir` (back to `lots_published`, validated/rejected offers reset to `submitted`) is still accepted on POST but hidden from the decide form.
 - There is no state machine. Transitions are coded in views and services:
-  - `emergencies/views.py` `lot_create` sets `lots_published`.
+  - `emergencies/views.py` `lot_create` sets `lots_published` and notifies every active ONG of the new call (`apps/offers/notifications.py` `notify_new_call`, also used by `reabrir` and `seed_happy_path`). `Notification.selected` is True/False only on adjudication results and None on other notices.
   - The GET callback sets `awaiting_validation`; the validation callback sets `awaiting_decision` or `awaiting_adjudication` and offers to `validated`/`rejected`.
   - `emergency_decide`, `emergency_adjudicate` (offers to `adjudicated`/`rejected`, one `Notification` per offer), `emergency_start_execution` (`executing`).
   - `offers/views.py` `offer_withdraw` (`withdrawn`, new version) and `finish_activities` (sets `Offer.finished_at`; the last ONG closes the emergency).
   - Local state always advances; Bonita failures only land on the `ProcessInstance`.
 - The offer window is enforced in `offers/views.py`: create and edit are allowed only while the emergency is `lots_published` and the offer is draft or submitted.
-- Offer versioning is manual. `offer_edit` bumps `Offer.version` and writes an immutable `OfferVersion` JSON snapshot. The DRF API does not create versions.
+- Offer versioning is manual. `offer_edit` bumps `Offer.version` and writes an immutable `OfferVersion` JSON snapshot (it includes the partners with their invitation status; answering an invitation does not version the offer). The DRF API does not create versions.
 - `Lot.quantity_covered` sums validated and adjudicated offers. `Lot.quantity_enabled`, `has_primary` and `is_covered` reproduce the national coverage from the stored assignments.
 - `organizations` holds `ONG`, `Certification` and `InventoryItem` (CRUD for the ONG rep under `/organizations/inventory/`). `offers` also holds `Notification`.
-- `dashboard/metrics.py` computes the section 8 metrics; 8.2 loads as an HTMX partial (`/dashboard/stage-times/`) and `/dashboard/export/` serves CSV or JSON. Charts use Chart.js from cdnjs on the dashboard page only.
+- `dashboard/metrics.py` computes the section 8 metrics (8.1 to 8.5); 8.2 and 8.5 come from one fetch of the Bonita archived flow nodes (`process_metrics`) and load as an HTMX partial (`/dashboard/stage-times/`) that fills the 8.2 card and swaps 8.5 into its own card out of band and `/dashboard/export/` serves CSV or JSON. Charts use Chart.js from cdnjs on the dashboard page only.
 - Geography (`apps/geo`) comes from a committed Georef JSON (`apps/geo/data/georef.json`, loaded by `load_georef`, no network).
   - HTMX is used on two forms:
     - The emergency form's province to locality select calls `/geo/localities/?province=<id>`, which returns `templates/geo/_locality_options.html`.

@@ -2,12 +2,13 @@
 {% block title %}Notificaciones{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1 class="page-title">Notificaciones de adjudicacion</h1>
+  <h1 class="page-title">Notificaciones</h1>
 </div>
 
 <div class="card divide-y divide-slate-100 overflow-hidden">
   {% for n in notifications %}
-    <a href="{% url 'offers:list' %}" class="list-row">
+    {# Consortium notices open the offer; a new call (selected None) the offer form; the rest the ONG's offers. #}
+    <a href="{% if n.offer_id %}{% url 'offers:detail' n.offer_id %}{% elif n.selected is None and n.emergency.status == 'lots_published' %}{% url 'offers:create' %}{% else %}{% url 'offers:list' %}{% endif %}" class="list-row">
       <div class="min-w-0">
         <div class="text-sm text-slate-900 break-words">
           {% if not n.read_at %}<span class="badge badge-blue mr-1">Nueva</span>{% endif %}
@@ -17,7 +18,7 @@
       </div>
       <div class="shrink-0">
         {% if n.selected %}<span class="badge badge-green">Seleccionada</span>
-        {% else %}<span class="badge badge-gray">No seleccionada</span>{% endif %}
+        {% elif n.selected is False %}<span class="badge badge-gray">No seleccionada</span>{% endif %}
       </div>
     </a>
   {% empty %}

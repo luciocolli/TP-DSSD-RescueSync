@@ -21,6 +21,7 @@ from apps.bonita.services import TASK_LOTS, complete_task, start_emergency_proce
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot, Severity
 from apps.geo.models import Locality
 from apps.offers.models import OfferStatus
+from apps.offers.notifications import notify_new_call
 from apps.organizations.models import ONG, Certification, InventoryItem
 
 # Severity high: Caritas (advanced) and MSF (advanced) are primary, Cruz Roja (basic) support.
@@ -89,6 +90,7 @@ class Command(BaseCommand):
                     submitted_by=rep,
                     submitted_at=timezone.now(),
                 )
+            notify_new_call(emergency)
 
         self.stdout.write(self.style.SUCCESS(f"Emergencias borradas: {deleted}."))
         self.stdout.write(

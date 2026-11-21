@@ -21,6 +21,11 @@ Rendered inline by the offer form and as the HTMX partial of offers:other_offers
               <span class="min-w-0 break-words">{{ o.ong.name }} - x{{ o.quantity_committed }}</span>
               <span class="shrink-0">{% include "_status_badge.html" with status=o.status label=o.get_status_display %}</span>
             </div>
+            {% if o.partners.all %}
+              <p class="text-xs text-slate-500 break-words">
+                Con: {% for p in o.partners.all %}{{ p.ong.name }} ({{ p.get_status_display }}){% if not forloop.last %}, {% endif %}{% endfor %}
+              </p>
+            {% endif %}
             {% if o.notes %}<p class="text-xs text-slate-500 break-words">{{ o.notes }}</p>{% endif %}
           </li>
         {% endfor %}

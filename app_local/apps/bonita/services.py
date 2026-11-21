@@ -224,6 +224,7 @@ def consolidated_payload(emergency: Emergency, offer_status: str | None = None) 
             quantity_committed__gte=1,
         )
         .select_related("lot", "ong")
+        .prefetch_related("partners__ong")
         .order_by("pk")
     )
     if offer_status is not None:
@@ -326,6 +327,7 @@ def apply_commitment_result(emergency: Emergency, status_code: int | None, body)
         Notification.objects.create(
             ong=ong,
             emergency=emergency,
+            selected=None,
             message=(
                 f"La adjudicacion de {noun} {listed} para {emergency.zone} quedo sin efecto: "
                 f"{reason}. La municipalidad va a volver a adjudicar."

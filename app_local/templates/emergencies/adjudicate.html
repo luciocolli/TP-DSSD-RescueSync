@@ -42,6 +42,7 @@
                 <td class="text-slate-900"><label for="offer-{{ o.pk }}">{{ o.lot.get_resource_type_display }} (req. {{ o.lot.quantity_required }})</label></td>
                 <td>
                   {{ o.ong.name }}
+                  {% for partner in o.accepted_partners %}<span class="text-slate-500">+ {{ partner.name }}</span> {% endfor %}
                   {% if o.pk in short_ids %}<span class="badge badge-red">Sin stock suficiente</span>{% endif %}
                 </td>
                 <td>{{ o.quantity_committed }}</td>

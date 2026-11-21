@@ -20,8 +20,9 @@ from apps.bonita.services import (
 )
 from apps.emergencies.models import Emergency, EmergencyStatus, Lot
 
+from .consortium import sync_partners
 from .forms import OfferForm
-from .models import Offer, OfferStatus, OfferVersion
+from .models import Offer, OfferPartner, OfferStatus, OfferVersion, PartnerStatus
 
 
 def _offer_editable(offer: Offer) -> bool:
@@ -37,12 +38,24 @@ def offer_list(request):
     qs = Offer.objects.select_related(
         "lot__emergency__locality__province", "ong", "submitted_by"
     ).all()
+    invitations = []
     if request.user.is_representante_ong:
         if request.user.ong_id:
             qs = qs.filter(ong=request.user.ong_id)
+            invitations = list(
+                OfferPartner.objects.filter(ong=request.user.ong_id).select_related(
+                    "offer__ong", "offer__lot__emergency__locality__province"
+                )
+            )
+            for invitation in invitations:
+                invitation.can_respond = _can_respond(invitation)
         else:
             qs = qs.none()
-    return render(request, "offers/list.html", {"offers": qs})
+    return render(request, "offers/list.html", {"offers": qs, "invitations": invitations})
+
+
+def _can_respond(invitation: OfferPartner) -> bool:
+    return invitation.status == PartnerStatus.PENDING and _offer_editable(invitation.offer)
 
 
 def _other_offers_context(emergency_id, user) -> dict:
@@ -109,6 +122,7 @@ def offer_create(request):
             offer.submitted_by = request.user
             offer.status = OfferStatus.SUBMITTED
             offer.save()
+            sync_partners(offer, form.cleaned_data["partners"])
 
             OfferVersion.objects.create(
                 offer=offer,
@@ -133,7 +147,10 @@ def offer_detail(request, pk: int):
         pk=pk,
     )
     user = request.user
-    if user.is_representante_ong and (user.ong_id is None or offer.ong_id != user.ong_id):
+    partners = list(offer.partners.select_related("ong"))
+    is_owner = user.is_representante_ong and user.ong_id is not None and offer.ong_id == user.ong_id
+    invitation = next((p for p in partners if user.ong_id and p.ong_id == user.ong_id), None)
+    if user.is_representante_ong and not is_owner and invitation is None:
         raise Http404
     versions = offer.versions.select_related("changed_by").all()
     other_ongs = offer.lot.emergency.partner_ongs.exclude(pk=offer.ong_id)
@@ -151,6 +168,10 @@ def offer_detail(request, pk: int):
             "editable": _offer_editable(offer),
             "other_ongs": other_ongs,
             "can_finish": can_finish,
+            "is_owner": is_owner,
+            "partners": partners,
+            "invitation": invitation,
+            "can_respond": invitation is not None and _can_respond(invitation),
         },
     )
 
@@ -237,6 +258,7 @@ def offer_edit(request, pk: int):
         form = OfferForm(request.POST, instance=offer, user=request.user)
         if form.is_valid():
             offer = form.save(commit=False)
+            sync_partners(offer, form.cleaned_data["partners"])
             _new_version(offer, request.user)
             messages.success(request, f"Oferta actualizada a v{offer.version}.")
             return redirect(offer.get_absolute_url())
@@ -245,3 +267,27 @@ def offer_edit(request, pk: int):
     context = {"form": form, "title": f"Editar oferta #{offer.pk}"}
     context.update(_other_offers_context(offer.lot.emergency_id, request.user))
     return render(request, "offers/form.html", context)
+
+
+@role_required("representante_ong")
+@require_POST
+def respond_invitation(request, pk: int, answer: str):
+    """The invited ONG accepts or rejects joining an offer while the window is open."""
+    invitation = get_object_or_404(
+        OfferPartner.objects.select_related("offer__lot__emergency"),
+        offer_id=pk,
+        ong=request.user.ong_id,
+    )
+    if not _can_respond(invitation):
+        messages.error(
+            request, "La invitacion ya no se puede responder (ventana cerrada o ya respondida)."
+        )
+    else:
+        accepted = answer == "accept"
+        invitation.status = PartnerStatus.ACCEPTED if accepted else PartnerStatus.REJECTED
+        invitation.responded_at = timezone.now()
+        invitation.save(update_fields=["status", "responded_at"])
+        messages.success(
+            request, "Te sumaste a la oferta." if accepted else "Rechazaste la invitacion."
+        )
+    return redirect(invitation.offer.get_absolute_url())

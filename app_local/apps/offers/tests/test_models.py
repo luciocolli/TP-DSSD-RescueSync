@@ -34,12 +34,14 @@ def test_snapshot_without_pk(lot, ong, rep_ong):
         "notes": "n",
         "status": "draft",
         "version": 1,
+        "partners": [],
     }
 
 
-def test_snapshot_with_pk_has_no_partner_ids(offer):
+def test_snapshot_lists_partners_with_status(offer, other_ong):
+    offer.partners.create(ong=other_ong)
     snap = offer.snapshot()
-    assert "partner_ong_ids" not in snap
+    assert snap["partners"] == [{"ong": "ONG Otra", "status": "pending"}]
     assert snap["quantity_committed"] == 10
     assert snap["status"] == "submitted"
 

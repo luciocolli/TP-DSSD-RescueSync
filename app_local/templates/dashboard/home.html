@@ -102,6 +102,12 @@
       <div class="h-64"><canvas id="chart-utilization" aria-label="Uso por tipo de recurso"></canvas></div>
     {% else %}<p class="empty-state">Sin inventario ni compromisos.</p>{% endif %}
   </div>
+
+  {# Filled out of band by the 8.2 partial, which fetches the process data once for both. #}
+  <div class="card card-body" id="metric-rework">
+    <h3 class="card-title">8.5 Tasa de reprocesos del proceso</h3>
+    <p class="text-sm text-slate-500">Cargando...</p>
+  </div>
 </div>
 
 {{ charts|json_script:"chart-data" }}

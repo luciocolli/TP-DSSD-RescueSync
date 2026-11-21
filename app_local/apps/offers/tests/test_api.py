@@ -46,6 +46,7 @@ def test_consolidated_serializer_shape(offer):
         "ong_id",
         "ong_name",
         "ong_tax_id",
+        "partner_tax_ids",
         "quantity_committed",
         "version",
         "status",
