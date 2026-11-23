@@ -14,7 +14,20 @@
         {% include "_form_field.html" with field=form.lot %}
         {% include "_form_field.html" with field=form.quantity_committed %}
         {% include "_form_field.html" with field=form.notes %}
-        {% include "_form_field.html" with field=form.partners wide=True %}
+        <fieldset class="sm:col-span-2">
+          <legend class="form-label">{{ form.partners.label }}</legend>
+          <div class="grid gap-2 rounded-md border border-slate-300 p-3 sm:grid-cols-2">
+            {% for choice in form.partners %}
+              <label for="{{ choice.id_for_label }}" class="flex items-center gap-2 text-sm text-slate-700">
+                {{ choice.tag }} {{ choice.choice_label }}
+              </label>
+            {% empty %}
+              <p class="text-sm text-slate-500">No hay otras ONGs activas.</p>
+            {% endfor %}
+          </div>
+          <div class="form-help">{{ form.partners.help_text }}</div>
+          {% if form.partners.errors %}<p class="form-error">{{ form.partners.errors|join:", " }}</p>{% endif %}
+        </fieldset>
       </div>
       <div class="form-actions">
         <a href="{% url 'offers:list' %}" class="btn btn-secondary">Cancelar</a>

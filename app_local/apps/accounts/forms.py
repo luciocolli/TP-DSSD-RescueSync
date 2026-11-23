@@ -13,7 +13,8 @@ class StyledMixin:
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             widget = field.widget
-            css = "form-checkbox" if isinstance(widget, forms.CheckboxInput) else "form-input"
+            checkbox = isinstance(widget, forms.CheckboxInput | forms.CheckboxSelectMultiple)
+            css = "form-checkbox" if checkbox else "form-input"
             widget.attrs["class"] = f"{widget.attrs.get('class', '')} {css}".strip()
 
 

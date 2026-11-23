@@ -27,6 +27,7 @@ class OfferForm(StyledMixin, forms.ModelForm):
     partners = forms.ModelMultipleChoiceField(
         queryset=ONG.objects.none(),
         required=False,
+        widget=forms.CheckboxSelectMultiple,
         label="ONGs asociadas (consorcio)",
         help_text="Cada ONG elegida recibe una invitacion y tiene que aceptarla antes del cierre.",
     )
