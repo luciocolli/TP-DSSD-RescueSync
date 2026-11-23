@@ -137,3 +137,15 @@ def test_repeated_failure_is_idempotent(adjudicated):
     assert _post(emergency.pk, data).status_code == 200
     assert _post(emergency.pk, data).status_code == 409
     assert Notification.objects.count() == 1
+
+
+def test_reserved_resources_store_the_national_split(adjudicated):
+    emergency, offer, _, _ = adjudicated
+    split = [{"offer_id": offer.pk, "ong_tax_id": "A", "resource_type": "agua", "quantity": 10}]
+
+    _post(emergency.pk, {"status_code": 201, "body": {"commitments": split}})
+    # A retried commit creates nothing new and must not wipe the stored split.
+    _post(emergency.pk, {"status_code": 200, "body": {"commitments": []}})
+
+    emergency.refresh_from_db()
+    assert emergency.national_commitments == split

@@ -58,23 +58,33 @@ def test_lot_str(emergency):
     assert str(lot) == f"Agua potable (litros) x50 ({emergency})"
 
 
-def test_lot_quantity_covered_is_zero_without_offers(lot):
-    assert lot.quantity_covered == 0
+def test_lot_quantity_reserved_is_none_before_the_national_commit(lot):
+    assert lot.quantity_reserved is None
 
 
-def test_lot_quantity_covered_counts_only_validated_or_adjudicated(lot, ong, rep_ong):
-    def make(status, qty):
+def test_lot_and_offer_quantity_reserved_sum_the_national_split(lot, ong, rep_ong):
+    def make(qty):
         return Offer.objects.create(
-            lot=lot, ong=ong, quantity_committed=qty, status=status, submitted_by=rep_ong
+            lot=lot,
+            ong=ong,
+            quantity_committed=qty,
+            status=OfferStatus.ADJUDICATED,
+            submitted_by=rep_ong,
         )
 
-    make(OfferStatus.VALIDATED, 10)
-    make(OfferStatus.ADJUDICATED, 20)
-    make(OfferStatus.DRAFT, 100)
-    make(OfferStatus.SUBMITTED, 100)
-    make(OfferStatus.REJECTED, 100)
-    make(OfferStatus.WITHDRAWN, 100)
-    assert lot.quantity_covered == 30
+    first, second = make(10), make(40)
+    # Consortium: the second offer is split between two ONGs; offer 999 is another lot's.
+    lot.emergency.national_commitments = [
+        {"offer_id": first.pk, "ong_tax_id": "A", "resource_type": "agua", "quantity": 10},
+        {"offer_id": second.pk, "ong_tax_id": "A", "resource_type": "agua", "quantity": 5},
+        {"offer_id": second.pk, "ong_tax_id": "B", "resource_type": "agua", "quantity": 3},
+        {"offer_id": 999, "ong_tax_id": "A", "resource_type": "agua", "quantity": 7},
+    ]
+    lot.emergency.save()
+    lot.refresh_from_db()
+    assert lot.quantity_reserved == 18
+    second.refresh_from_db()
+    assert second.quantity_reserved == 8
 
 
 def test_deleting_emergency_cascades_to_lots(lot):

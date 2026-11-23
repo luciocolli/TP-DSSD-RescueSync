@@ -31,7 +31,9 @@
       {% for i in inventory %}
         <li class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <span>{{ i.resource_type|capfirst }}</span>
-          <span class="text-slate-500">{{ i.available_quantity }} disponibles</span>
+          <span class="text-slate-500">
+            {{ i.free }} disponibles{% if i.committed %} ({{ i.committed }} de {{ i.available_quantity }} comprometidas){% endif %}
+          </span>
         </li>
       {% empty %}<li class="empty-state">Sin items.</li>{% endfor %}
     </ul>

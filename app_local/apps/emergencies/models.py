@@ -78,6 +78,10 @@ class Emergency(models.Model):
     commitment_shortfalls = models.JSONField(
         "Faltantes de la reserva nacional", default=list, blank=True
     )
+    # Per-ONG split of the national commitment ({offer_id, ong_tax_id, resource_type, quantity}).
+    national_commitments = models.JSONField(
+        "Reparto de la reserva nacional", default=list, blank=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -154,11 +158,13 @@ class Lot(models.Model):
         return f"{self.get_resource_type_display()} x{self.quantity_required} ({self.emergency})"
 
     @property
-    def quantity_covered(self) -> int:
-        return sum(
-            o.quantity_committed
-            for o in self.offers.filter(status__in=["validated", "adjudicated"])
-        )
+    def quantity_reserved(self) -> int | None:
+        """Units the national commit reserved for this lot's offers; None before the commit."""
+        split = self.emergency.national_commitments
+        if not split:
+            return None
+        offer_ids = {o.pk for o in self.offers.all()}
+        return sum(c["quantity"] for c in split if c.get("offer_id") in offer_ids)
 
     # Coverage from the national validation, computed like the national API does:
     # a lot is covered when it has a primary offer and enough enabled units.

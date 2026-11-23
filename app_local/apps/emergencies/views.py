@@ -292,7 +292,15 @@ def emergency_adjudicate(request, pk: int):
                 emergency.status = EmergencyStatus.ADJUDICATED
                 # Cleared before Bonita runs: its commitment callback may store a new shortage.
                 emergency.commitment_shortfalls = []
-                emergency.save(update_fields=["status", "commitment_shortfalls", "updated_at"])
+                emergency.national_commitments = []
+                emergency.save(
+                    update_fields=[
+                        "status",
+                        "commitment_shortfalls",
+                        "national_commitments",
+                        "updated_at",
+                    ]
+                )
             # Bonita commits exactly these offers in the national system.
             payload = consolidated_payload(emergency, OfferStatus.ADJUDICATED)
             ok = complete_task(

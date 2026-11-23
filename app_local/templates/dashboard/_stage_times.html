@@ -1,4 +1,4 @@
-<h3 class="card-title">8.2 Tiempo promedio por etapa</h3>
+<h3 class="card-title">Tiempo promedio por etapa</h3>
 {% if stage_times and stage_times.stages %}
   <p class="text-sm text-slate-500 mb-3">
     {{ stage_times.cases }} casos.
@@ -35,7 +35,7 @@
 
 {# 8.5 comes from the same data: swapped out of band into its own card on the dashboard. #}
 <div id="metric-rework" hx-swap-oob="innerHTML">
-  <h3 class="card-title">8.5 Tasa de reprocesos del proceso</h3>
+  <h3 class="card-title">Tasa de reprocesos del proceso</h3>
   {% if rework and rework.total %}
     <p class="text-sm text-slate-500 mb-3">
       {{ rework.direct }} de {{ rework.total }} emergencias adjudicadas siguieron el camino directo:

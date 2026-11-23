@@ -8,6 +8,7 @@ from apps.accounts.decorators import role_required
 
 from .forms import InventoryItemForm
 from .models import ONG, InventoryItem
+from .stock import inventory_with_stock
 
 
 @role_required("operador_municipal", "centro_coordinador", "representante_ong", "auditor")
@@ -25,7 +26,7 @@ def ong_detail(request, pk: int):
         {
             "ong": ong,
             "certifications": ong.certifications.all(),
-            "inventory": ong.inventory.all(),
+            "inventory": inventory_with_stock(ong),
         },
     )
 
@@ -39,7 +40,7 @@ def _no_ong(request):
 def inventory_list(request):
     if not request.user.ong_id:
         return _no_ong(request)
-    items = request.user.ong.inventory.all()
+    items = inventory_with_stock(request.user.ong)
     return render(request, "organizations/inventory.html", {"items": items})
 
 

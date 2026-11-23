@@ -35,7 +35,8 @@ from apps.offers.reasons import translate_reason
         ),
         (
             "Only 500 units available; 1000 requested.",
-            "Solo hay 500 unidades disponibles de las 1000 ofrecidas.",
+            "Quedan 500 unidades libres de las 1000 ofrecidas: el resto ya lo toman "
+            "otras ofertas de esta convocatoria evaluadas antes.",
         ),
         ("Datos de demo.", "Datos de demo."),
     ],

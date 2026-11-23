@@ -27,6 +27,12 @@
     </p>
   {% endif %}
 
+  <p class="mb-4 text-sm text-slate-500">
+    Habilitado se calculo suponiendo que se adjudican todas las ofertas, que comparten el mismo stock.
+    Al reservar, el Sistema Nacional vuelve a evaluar solo las elegidas: una oferta con 0 habilitadas
+    puede reservarse si no se elige la que tomaba ese stock.
+  </p>
+
   <form method="post" class="space-y-6">
     {% csrf_token %}
     <div class="card overflow-hidden">

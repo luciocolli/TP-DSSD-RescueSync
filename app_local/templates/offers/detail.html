@@ -51,7 +51,7 @@
   </div>
   {% if offer.assignment %}
     <div>
-      <span class="text-slate-500">Validacion nacional:</span>
+      <span class="text-slate-500">Validacion nacional (al cierre de la convocatoria):</span>
       <span class="font-medium">{{ offer.get_assignment_display }}</span>
       ({{ offer.quantity_enabled|default_if_none:0 }} de {{ offer.quantity_committed }} habilitadas)
     </div>
@@ -60,6 +60,12 @@
         {% for reason in offer.validation_reasons_display %}<li>{{ reason }}</li>{% endfor %}
       </ul>
     {% endif %}
+  {% endif %}
+  {% if offer.quantity_reserved is not None %}
+    <div>
+      <span class="text-slate-500">Reservado en el Sistema Nacional:</span>
+      <span class="font-medium">{{ offer.quantity_reserved }} de {{ offer.quantity_committed }}</span>
+    </div>
   {% endif %}
   {% if offer.finished_at %}
     <div><span class="text-slate-500">Actividades finalizadas:</span> {{ offer.finished_at|date:"d/m/Y H:i" }}</div>

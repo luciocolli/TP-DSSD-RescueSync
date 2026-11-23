@@ -60,7 +60,7 @@
 <h2 class="mt-8 mb-3 text-lg font-semibold text-slate-900">Metricas para la toma de decisiones</h2>
 <div class="grid gap-6 lg:grid-cols-2">
   <div class="card card-body">
-    <h3 class="card-title">8.1 Cobertura al cierre de la convocatoria</h3>
+    <h3 class="card-title">Cobertura al cierre de la convocatoria</h3>
     <p class="text-sm text-slate-500 mb-3">Unidades habilitadas por el Sistema Nacional sobre unidades requeridas. Total: <span class="font-medium text-slate-900">{{ coverage.overall_pct }}%</span></p>
     {% if coverage.by_resource %}
       <div class="h-64"><canvas id="chart-coverage" aria-label="Cobertura por tipo de recurso"></canvas></div>
@@ -77,12 +77,12 @@
 
   <div class="card card-body"
        hx-get="{% url 'dashboard:stage_times' %}" hx-trigger="load" hx-swap="innerHTML">
-    <h3 class="card-title">8.2 Tiempo promedio por etapa</h3>
+    <h3 class="card-title">Tiempo promedio por etapa</h3>
     <p class="text-sm text-slate-500">Cargando...</p>
   </div>
 
   <div class="card card-body">
-    <h3 class="card-title">8.3 Resolucion en red (consorcios)</h3>
+    <h3 class="card-title">Resolucion en red (consorcios)</h3>
     <p class="text-sm text-slate-500 mb-3">
       {{ consortium.multi_ong_emergencies }} de {{ consortium.adjudicated_emergencies }} emergencias adjudicadas con ofertas de 2 o mas ONGs:
       <span class="font-medium text-slate-900">{{ consortium.pct }}%</span>
@@ -93,7 +93,7 @@
   </div>
 
   <div class="card card-body">
-    <h3 class="card-title">8.4 Uso de los recursos de la red</h3>
+    <h3 class="card-title">Uso de los recursos de la red</h3>
     <p class="text-sm text-slate-500 mb-3">
       Adjudicado en emergencias abiertas sobre inventario declarado. Unidades adjudicadas en el mes:
       <span class="font-medium text-slate-900">{{ utilization.mobilized_this_month }}</span>
@@ -105,7 +105,7 @@
 
   {# Filled out of band by the 8.2 partial, which fetches the process data once for both. #}
   <div class="card card-body" id="metric-rework">
-    <h3 class="card-title">8.5 Tasa de reprocesos del proceso</h3>
+    <h3 class="card-title">Tasa de reprocesos del proceso</h3>
     <p class="text-sm text-slate-500">Cargando...</p>
   </div>
 </div>

@@ -41,7 +41,8 @@ PATTERNS = [
     ),
     (
         r"Only (?P<available>\d+) units available; (?P<requested>\d+) requested\.",
-        "Solo hay {available} unidades disponibles de las {requested} ofrecidas.",
+        "Quedan {available} unidades libres de las {requested} ofrecidas: el resto ya lo toman "
+        "otras ofertas de esta convocatoria evaluadas antes.",
     ),
 ]
 

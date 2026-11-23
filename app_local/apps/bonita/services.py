@@ -300,7 +300,18 @@ def apply_commitment_result(emergency: Emergency, status_code: int | None, body)
     """
     if status_code in COMMITTED_CODES:
         emergency.commitment_shortfalls = []
-        emergency.save(update_fields=["commitment_shortfalls", "updated_at"])
+        fields = ["commitment_shortfalls", "updated_at"]
+        commitments = body.get("commitments") if isinstance(body, dict) else None
+        split = [
+            c
+            for c in commitments or []
+            if isinstance(c, dict) and isinstance(c.get("quantity"), int)
+        ]
+        # A retried commit answers with no new rows: keep the split the first one stored.
+        if split:
+            emergency.national_commitments = split
+            fields.append("national_commitments")
+        emergency.save(update_fields=fields)
         return
 
     shortfalls = body.get("shortfalls") if isinstance(body, dict) else None

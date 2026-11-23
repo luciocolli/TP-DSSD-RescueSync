@@ -81,6 +81,14 @@ class Offer(models.Model):
         return [translate_reason(r) for r in self.validation_reasons]
 
     @property
+    def quantity_reserved(self) -> int | None:
+        """Units the national commit reserved for this offer; None before the commit."""
+        split = self.lot.emergency.national_commitments
+        if not split:
+            return None
+        return sum(c["quantity"] for c in split if c.get("offer_id") == self.pk)
+
+    @property
     def accepted_partners(self) -> list:
         """ONGs that accepted to join this offer (uses the partners prefetch when present)."""
         return [p.ong for p in self.partners.all() if p.status == PartnerStatus.ACCEPTED]
