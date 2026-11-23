@@ -16,15 +16,25 @@
         {% include "_form_field.html" with field=form.notes %}
         <fieldset class="sm:col-span-2">
           <legend class="form-label">{{ form.partners.label }}</legend>
-          <div class="grid gap-2 rounded-md border border-slate-300 p-3 sm:grid-cols-2">
-            {% for choice in form.partners %}
-              <label for="{{ choice.id_for_label }}" class="flex items-center gap-2 text-sm text-slate-700">
-                {{ choice.tag }} {{ choice.choice_label }}
-              </label>
-            {% empty %}
-              <p class="text-sm text-slate-500">No hay otras ONGs activas.</p>
-            {% endfor %}
-          </div>
+          <details id="partners-picker" class="relative">
+            <summary class="form-input flex cursor-pointer list-none items-center justify-between gap-2">
+              <span data-summary class="truncate">Ninguna seleccionada</span>
+              <svg class="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+            </summary>
+            <div class="absolute z-10 mt-1 w-full rounded-md border border-slate-300 bg-white p-2 shadow-lg">
+              <input type="search" data-search class="form-input mb-2" placeholder="Buscar ONG..." aria-label="Buscar ONG">
+              <div class="max-h-56 space-y-1 overflow-y-auto">
+                {% for choice in form.partners %}
+                  <label for="{{ choice.id_for_label }}" class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+                    {{ choice.tag }} <span>{{ choice.choice_label }}</span>
+                  </label>
+                {% empty %}
+                  <p class="px-2 py-1 text-sm text-slate-500">No hay otras ONGs activas.</p>
+                {% endfor %}
+                <p data-no-results class="px-2 py-1 text-sm text-slate-500" style="display: none">Sin resultados.</p>
+              </div>
+            </div>
+          </details>
           <div class="form-help">{{ form.partners.help_text }}</div>
           {% if form.partners.errors %}<p class="form-error">{{ form.partners.errors|join:", " }}</p>{% endif %}
         </fieldset>
@@ -47,4 +57,37 @@
     </aside>
   </div>
 </div>
+<script>
+  (() => {
+    const picker = document.getElementById("partners-picker");
+    if (!picker) return;
+    const search = picker.querySelector("[data-search]");
+    const summary = picker.querySelector("[data-summary]");
+    const noResults = picker.querySelector("[data-no-results]");
+    const labels = [...picker.querySelectorAll("label")];
+    // Accent and case insensitive, so "caritas" finds "Cáritas".
+    const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+    const refreshSummary = () => {
+      const names = labels.filter((l) => l.querySelector("input").checked).map((l) => l.textContent.trim());
+      summary.textContent = names.length ? names.join(", ") : "Ninguna seleccionada";
+    };
+    search.addEventListener("input", () => {
+      const q = norm(search.value);
+      let shown = 0;
+      for (const label of labels) {
+        const hit = norm(label.textContent).includes(q);
+        label.style.display = hit ? "" : "none";
+        shown += hit;
+      }
+      noResults.style.display = labels.length && !shown ? "" : "none";
+    });
+    // Enter in the search box must not submit the offer.
+    search.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+    picker.addEventListener("change", refreshSummary);
+    picker.addEventListener("toggle", () => { if (picker.open) search.focus(); });
+    document.addEventListener("click", (e) => { if (!picker.contains(e.target)) picker.open = false; });
+    refreshSummary();
+  })();
+</script>
 {% endblock %}
