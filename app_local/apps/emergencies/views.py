@@ -213,12 +213,7 @@ def emergency_decide(request, pk: int):
     return render(
         request,
         "emergencies/decide.html",
-        # "reabrir" is hidden from the form but still accepted on POST.
-        {
-            "emergency": emergency,
-            "lots": lots,
-            "decisions": {k: v for k, v in DECISIONS.items() if k != "reabrir"},
-        },
+        {"emergency": emergency, "lots": lots, "decisions": DECISIONS},
     )
 
 
