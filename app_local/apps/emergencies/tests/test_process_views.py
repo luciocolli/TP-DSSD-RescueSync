@@ -111,13 +111,13 @@ def test_decide_reformulate_sends_coordinator_to_lots(
     assert not type(offer).objects.filter(pk=offer.pk).exists()
 
 
-def test_decide_form_offers_the_three_courses(client_as, coordinador, validated):
+def test_decide_form_hides_reopen(client_as, coordinador, validated):
     emergency, _, _ = validated
     _set_status(emergency, EmergencyStatus.AWAITING_DECISION)
     response = client_as(coordinador).get(reverse("emergencies:decide", args=[emergency.pk]))
     assert response.status_code == 200
-    for value in ("reabrir", "reformular", "coberturaParcial"):
-        assert f'value="{value}"' in response.content.decode()
+    assert 'value="reabrir"' not in response.content.decode()
+    assert 'value="reformular"' in response.content.decode()
 
 
 def test_decide_rejects_unknown_decision(client_as, coordinador, validated, complete_task):
